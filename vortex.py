@@ -2,14 +2,92 @@
 """Vortex live session controller. No privileged operations."""
 import os
 import subprocess
+import sys
 from pathlib import Path
 
+VERSION = "0.2"
 APPS = {
     "Neverball": ["/usr/games/neverball"],
     "Browser": ["/usr/bin/firefox-esr"],
     "Music & video": ["/usr/bin/vlc"],
     "OBS Studio": ["/usr/bin/obs"],
 }
+GAMES = ("Neverball",)
+SYSTEMD_RUN = "/usr/bin/systemd-run"
+SYSTEMCTL = "/usr/bin/systemctl"
+CHOOM = "/usr/bin/choom"
+NM_APPLET = "/usr/bin/nm-applet"
+GAME_SLICE = "vortex-game.slice"
+BACKGROUND_SLICE = "vortex-background.slice"
+# Must match CPUWeight= in rootfs/usr/lib/systemd/user/vortex-background.slice.
+BACKGROUND_CPU_WEIGHT = 50
+GAMING_CPU_WEIGHT = 10
+# Raising oom_score_adj needs no privilege. Games keep the user default (100).
+BACKGROUND_OOM_SCORE = 900
+PASS_ENV = ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "MANGOHUD_CONFIG", "LANG")
+RUNNING_STATES = ("active", "activating", "reloading", "deactivating")
+
+
+def gaming_mode_command(on):
+    """systemctl call that starts (on=True) or ends Gaming Mode. Reversible:
+    it only changes the background slice's CPU weight for this login."""
+    weight = GAMING_CPU_WEIGHT if on else BACKGROUND_CPU_WEIGHT
+    return [SYSTEMCTL, "--user", "set-property", "--runtime", BACKGROUND_SLICE,
+            f"CPUWeight={weight}"]
+
+
+def unit_name(name):
+    slug = "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")
+    return f"vortex-game-{slug}.service"
+
+
+def wrap(name, args, user_manager=True, env=None):
+    """Place a launch in the right slice. Returns the final argument list.
+
+    Games run as a transient user service in the protected slice. Gaming Mode
+    starts before the game and is undone by systemd when the game exits, even
+    if Vortex Play was closed. OBS joins the protected slice as a scope.
+    Everything else runs in the background slice with a high oom_score_adj.
+    Without a user manager the command is returned unchanged (v0.1 behaviour).
+    """
+    if not user_manager:
+        return list(args)
+    if name in GAMES:
+        start = "ExecStartPre=-" + " ".join(gaming_mode_command(True))
+        stop = "ExecStopPost=-" + " ".join(gaming_mode_command(False))
+        cmd = [SYSTEMD_RUN, "--user", "--quiet", "--collect", "--same-dir",
+               f"--unit={unit_name(name)}", f"--slice={GAME_SLICE}", "-p", start, "-p", stop]
+        for key in PASS_ENV:
+            if env and key in env:
+                cmd += ["-E", key]
+        return cmd + ["--"] + list(args)
+    scope = [SYSTEMD_RUN, "--user", "--quiet", "--collect", "--scope"]
+    if name == "OBS Studio":
+        return scope + [f"--slice={GAME_SLICE}", "--"] + list(args)
+    return ([CHOOM, "-n", str(BACKGROUND_OOM_SCORE), "--"] + scope
+            + [f"--slice={BACKGROUND_SLICE}", "--"] + list(args))
+
+
+def user_manager_available():
+    runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    return (all(os.access(p, os.X_OK) for p in (SYSTEMD_RUN, SYSTEMCTL, CHOOM))
+            and Path(runtime, "bus").exists())
+
+
+class UnitHandle:
+    """Popen-like poll() for a game running as a transient user service."""
+
+    def __init__(self, unit):
+        self.unit = unit
+
+    def poll(self):
+        try:
+            state = subprocess.run([SYSTEMCTL, "--user", "show", "-p", "ActiveState",
+                                    "--value", self.unit],
+                                   capture_output=True, text=True, timeout=3).stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            return None  # unknown: treat as running so we never start a second copy
+        return None if state in RUNNING_STATES else 0
 
 
 def obs_running():
@@ -41,10 +119,32 @@ def read(path, default="unknown"):
         return default
 
 
-def report():
+def profile():
+    """Cached hardware detection result, or None if detection fails."""
+    try:
+        import vortex_hw
+        return vortex_hw.detect()
+    except Exception:  # detection must never stop the launcher
+        return None
+
+
+def profile_settings(result):
+    """Defaults for the detected profile. Unknown hardware gets the Low defaults."""
+    try:
+        import vortex_hw
+        return vortex_hw.SETTINGS[result["profile"] if result else "Low"]
+    except Exception:
+        return {"mangohud": False, "close_launcher": True, "network_icon": True}
+
+
+def report(result=None):
     cpu = next((s.partition(":")[2].strip() for s in read("/proc/cpuinfo").splitlines()
                 if s.startswith("model name")), "unknown")
-    lines = [cpu, memory()]
+    lines = []
+    if result:
+        import vortex_hw
+        lines += vortex_hw.summary(result) + [""]
+    lines += [cpu, memory()]
     vendors = {"0x1002": "AMD", "0x8086": "Intel", "0x10de": "NVIDIA"}
     for device in Path("/sys/bus/pci/devices").glob("*"):
         if read(device / "class").startswith("0x03"):
@@ -88,11 +188,44 @@ def memory():
     return f"{data['MemAvailable']//1024:,} MiB available  /  {data['MemTotal']//1024:,} MiB"
 
 
-def main():
+def start(name, args, env=None, user_manager=False, popen=subprocess.Popen):
+    """Launch an app. Returns an object with poll(), like Popen."""
+    final = wrap(name, args, user_manager, env)
+    if user_manager and name in GAMES:
+        runner = popen(final, env=env)
+        try:
+            code = runner.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            code = 0
+        if code == 0:
+            return UnitHandle(unit_name(name))
+        # systemd refused the transient unit: launch directly, without Gaming Mode.
+        return popen(list(args), env=env)
+    return popen(final, env=env)
+
+
+def session_start(settings, popen=subprocess.Popen):
+    """Login-time helpers that depend on the profile. Returns what was started."""
+    started = []
+    if settings["network_icon"] and os.access(NM_APPLET, os.X_OK):
+        try:
+            popen([NM_APPLET])
+            started.append(NM_APPLET)
+        except OSError:
+            pass
+    return started
+
+
+def main(session=False):
     import tkinter as tk
     from tkinter import messagebox, filedialog
     if os.geteuid() == 0:
         raise SystemExit("Open Vortex as a regular desktop user.")
+    hardware = profile()
+    settings = profile_settings(hardware)
+    if session:
+        session_start(settings)
+    user_manager = user_manager_available()
     root = tk.Tk()
     root.title("Vortex  /  Play")
     bg, panel, mint = "#101622", "#223049", "#69ebc6"
@@ -104,7 +237,7 @@ def main():
         item = tk.Label(root, text=text, fg=color, bg=bg, font=("DejaVu Sans", size))
         item.pack(anchor="w", pady=5)
         return item
-    label("V O R T E X    /    0.1    LIVE", 10, mint)
+    label(f"V O R T E X    /    {VERSION}    LIVE", 10, mint)
     label("Play session", 23)
     modes = tk.Frame(root, bg=bg)
     modes.pack(fill="x", pady=8)
@@ -133,16 +266,19 @@ def main():
             return
         args = command(name, stream, os.access('/usr/games/gamemoderun', os.X_OK),
                        overlay.get())
+        env = dict(os.environ)
+        if "/usr/bin/mangohud" in args:
+            env["MANGOHUD_CONFIG"] = "fps,frametime,cpu_temp,gpu_temp,ram"
         try:
-            options = {}
-            if "/usr/bin/mangohud" in args:
-                options["env"] = dict(os.environ, MANGOHUD_CONFIG="fps,frametime,cpu_temp,gpu_temp,ram")
-            child = subprocess.Popen(args, **options)
+            child = start(name, args, env, user_manager)
         except OSError as err:
             messagebox.showerror("Launch failed", str(err))
             return
-        if name == "Neverball":
+        if name in GAMES:
             game = child
+            if close_after.get():
+                root.destroy()  # frees the launcher's memory; reopen from the menu
+                return
         if name == "OBS Studio":
             studio = child
         root.iconify()
@@ -150,11 +286,15 @@ def main():
     for name in APPS:
         cards[name] = button(root, name, lambda name=name: launch(name))
         cards[name].pack(fill="x", pady=3)
-    overlay = tk.BooleanVar(value=False)
-    tk.Checkbutton(root, text="FPS & temperatures  ·  Neverball", variable=overlay,
-                   bg=bg, fg=mint, selectcolor=panel, activebackground=bg,
-                   activeforeground=mint).pack(anchor="w", pady=4)
-    button(root, "System check", lambda: messagebox.showinfo("System check", report())).pack(fill="x")
+    overlay = tk.BooleanVar(value=settings["mangohud"])
+    close_after = tk.BooleanVar(value=settings["close_launcher"])
+    for text, variable in (("FPS & temperatures  ·  Neverball", overlay),
+                           ("Close Vortex Play while a game runs (frees memory)", close_after)):
+        tk.Checkbutton(root, text=text, variable=variable,
+                       bg=bg, fg=mint, selectcolor=panel, activebackground=bg,
+                       activeforeground=mint).pack(anchor="w", pady=2)
+    button(root, "System check",
+           lambda: messagebox.showinfo("System check", report(hardware))).pack(fill="x")
     def export():
         if active(game):
             messagebox.showinfo("Save backup", "Close Neverball before exporting saves.")
@@ -179,6 +319,8 @@ def main():
             item.config(bg=mint if index == stream else panel, fg=bg if index == stream else "white")
         note.config(text="OBS available on demand. No automatic broadcast." if stream
                     else "GameMode requested for the next game, if installed.")
+        if user_manager:
+            note.config(text=note.cget("text") + "\nGaming Mode: background apps get less CPU while a game runs.")
         cards["OBS Studio"].config(state="normal" if stream else "disabled")
     def update_panel():
         if not stream and obs_running():
@@ -195,4 +337,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(session="--session" in sys.argv[1:])

@@ -52,5 +52,102 @@ class Controller(unittest.TestCase):
             self.assertEqual(vortex.memory(), "2 MiB available  /  4 MiB")
 
 
+class Slices(unittest.TestCase):
+    """v0.2: slice placement, Gaming Mode and launcher lifetime."""
+
+    def test_game_runs_as_protected_service_with_gaming_mode(self):
+        args = vortex.command("Neverball", False, True, True)
+        cmd = vortex.wrap("Neverball", args, True, {"DISPLAY": ":0", "MANGOHUD_CONFIG": "fps"})
+        self.assertEqual(cmd[:2], ["/usr/bin/systemd-run", "--user"])
+        self.assertIn("--unit=vortex-game-neverball.service", cmd)
+        self.assertIn("--slice=vortex-game.slice", cmd)
+        self.assertNotIn("--scope", cmd)
+        self.assertIn("ExecStartPre=-/usr/bin/systemctl --user set-property --runtime "
+                      "vortex-background.slice CPUWeight=10", cmd)
+        self.assertIn("ExecStopPost=-/usr/bin/systemctl --user set-property --runtime "
+                      "vortex-background.slice CPUWeight=50", cmd)
+        self.assertEqual(cmd[cmd.index("--") + 1:], args)
+        self.assertIn("DISPLAY", cmd)
+        self.assertIn("MANGOHUD_CONFIG", cmd)
+        self.assertNotIn("XAUTHORITY", cmd)  # only variables that are set
+
+    def test_obs_is_protected_scope(self):
+        cmd = vortex.wrap("OBS Studio", ["/usr/bin/obs"])
+        self.assertIn("--scope", cmd)
+        self.assertIn("--slice=vortex-game.slice", cmd)
+        self.assertNotIn("/usr/bin/choom", cmd)
+
+    def test_background_apps_get_low_priority(self):
+        for name in ("Browser", "Music & video"):
+            cmd = vortex.wrap(name, vortex.APPS[name])
+            self.assertEqual(cmd[:4], ["/usr/bin/choom", "-n", "900", "--"])
+            self.assertIn("--slice=vortex-background.slice", cmd)
+            self.assertEqual(cmd[-1], vortex.APPS[name][0])
+
+    def test_no_user_manager_keeps_v01_behaviour(self):
+        args = vortex.command("Neverball", False, True)
+        self.assertEqual(vortex.wrap("Neverball", args, False), args)
+
+    def test_only_fixed_absolute_paths(self):
+        for name in vortex.APPS:
+            for part in vortex.wrap(name, vortex.APPS[name]):
+                if part.startswith("/"):
+                    self.assertTrue(part.startswith(("/usr/bin/", "/usr/games/")), part)
+                self.assertNotIn(";", part)
+                self.assertNotIn("|", part)
+
+    def test_gaming_mode_restores_slice_default(self):
+        from pathlib import Path
+        text = (Path(__file__).parent / "rootfs/usr/lib/systemd/user/vortex-background.slice").read_text()
+        self.assertIn(f"CPUWeight={vortex.BACKGROUND_CPU_WEIGHT}\n", text)
+        self.assertTrue(vortex.gaming_mode_command(False)[-1].endswith(f"={vortex.BACKGROUND_CPU_WEIGHT}"))
+        self.assertLess(vortex.GAMING_CPU_WEIGHT, vortex.BACKGROUND_CPU_WEIGHT)
+
+    def test_start_game_returns_unit_handle(self):
+        calls = []
+        class Runner:
+            def __init__(self, args, env=None):
+                calls.append(args)
+            def wait(self, timeout):
+                return 0
+        handle = vortex.start("Neverball", ["/usr/games/neverball"], {}, True, Runner)
+        self.assertIsInstance(handle, vortex.UnitHandle)
+        self.assertEqual(handle.unit, "vortex-game-neverball.service")
+        self.assertEqual(len(calls), 1)
+
+    def test_start_game_falls_back_when_systemd_refuses(self):
+        calls = []
+        class Runner:
+            def __init__(self, args, env=None):
+                calls.append(args)
+            def wait(self, timeout):
+                return 1
+        vortex.start("Neverball", ["/usr/games/neverball"], {}, True, Runner)
+        self.assertEqual(calls[-1], ["/usr/games/neverball"])
+
+    def test_unit_handle_states(self):
+        import subprocess
+        for state, expected in (("active", None), ("activating", None), ("inactive", 0), ("failed", 0), ("", 0)):
+            done = subprocess.CompletedProcess([], 0, state + "\n", "")
+            with patch("vortex.subprocess.run", return_value=done) as run:
+                self.assertEqual(vortex.UnitHandle("u.service").poll(), expected)
+                self.assertNotIn("shell", run.call_args.kwargs)
+        with patch("vortex.subprocess.run", side_effect=subprocess.TimeoutExpired("x", 3)):
+            self.assertIsNone(vortex.UnitHandle("u.service").poll())
+
+    def test_session_start_follows_profile(self):
+        started = []
+        with patch("vortex.os.access", return_value=True):
+            vortex.session_start({"network_icon": False}, started.append)
+            self.assertEqual(started, [])
+            vortex.session_start({"network_icon": True}, started.append)
+        self.assertEqual(started, [["/usr/bin/nm-applet"]])
+
+    def test_settings_fallback(self):
+        settings = vortex.profile_settings(None)
+        self.assertIn("close_launcher", settings)
+        self.assertEqual(vortex.profile_settings({"profile": "High"})["mangohud"], True)
+
+
 if __name__ == "__main__":
     unittest.main()

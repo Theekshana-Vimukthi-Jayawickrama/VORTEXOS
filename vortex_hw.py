@@ -281,7 +281,7 @@ def summary(result):
         f"Idle memory target for this profile: {settings['idle_target']} (target, not a measured result).",
         f"Compressed swap (zram): up to {zram_mib(facts['mem_kib']):,} MiB of data.",
         f"Vulkan: {vulkan}  ·  Storage: {facts['storage'].upper()}  ·  CPU threads: {facts['threads']}",
-        "Free games to look for: " + ", ".join(settings["games"]) + ".",
+        "Free games to look for: " + "; ".join(settings["games"]),
     ]
 
 
