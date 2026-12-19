@@ -1,0 +1,13 @@
+# Vortex OS v0.2: lower-priority slice for the browser, media player and
+# other helpers launched from Vortex Play or the IceWM menu.
+#
+# CPUWeight=50: half the default CPU share when the CPU is busy. Gaming Mode
+# lowers this to 10 while a game runs and restores 50 when it exits. Apps are
+# never frozen or killed, so music and voice chat keep working.
+# Apps launched into this slice also get oom_score_adj 900 (via choom), so
+# earlyoom and the kernel pick them before a game when memory runs out.
+[Unit]
+Description=Vortex background apps (lower priority)
+
+[Slice]
+CPUWeight=50

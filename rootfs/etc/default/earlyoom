@@ -1,0 +1,24 @@
+# Vortex OS v0.2 earlyoom settings (read by earlyoom.service).
+#
+# Why earlyoom and not systemd-oomd: systemd-oomd ignores its "avoid this
+# cgroup" setting for cgroups owned by a normal user, which includes every
+# game launched from the desktop. earlyoom works per process, using names and
+# oom_score, so it can be told to pick background apps first.
+#
+# -m 6,3   act when available RAM is below 6% (SIGTERM) or 3% (SIGKILL) ...
+# -s 10,5  ... and free swap (zram) is below 10% / 5%. Both must be true, so
+#          zram is used up before anything is stopped.
+# -r 0     no periodic memory report, so no journal writes while idle.
+# --prefer apps that earlyoom should pick first: Firefox content processes,
+#          media player and on-demand helpers.
+# --avoid  the desktop, audio, networking, OBS and known game processes.
+#
+# Games are also protected by oom_score_adj: apps in vortex-background.slice
+# run with 900, games keep the user default of 100. A game is therefore not
+# chosen while a background app is still running. This is not an absolute
+# guarantee; if the game alone exceeds RAM it can still be stopped.
+#
+# systemd does not apply shell quoting to this value, so the patterns use "."
+# instead of spaces and contain no quotes. Process names are cut to 15
+# characters by the kernel ("Isolated Web Co").
+EARLYOOM_ARGS="-m 6,3 -s 10,5 -r 0 --prefer ^(Isolated.Web.Co|Web.Content|WebExtensions|firefox-esr|vlc|pcmanfm|arandr|pavucontrol|blueman-manage)$ --avoid ^(systemd|systemd-.*|Xorg|lightdm|icewm|icewm-session|dbus-daemon|NetworkManager|wpa_supplicant|pipewire|pipewire-pulse|wireplumber|earlyoom|obs|neverball|gamemoded|wine.*|.*-preloader)$"

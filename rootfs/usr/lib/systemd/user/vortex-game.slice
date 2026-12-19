@@ -1,0 +1,20 @@
+# Vortex OS v0.2: protected slice for games (and OBS in Stream mode)
+# launched from Vortex Play.
+#
+# MemoryLow=65%: under memory pressure the kernel reclaims (compresses into
+# zram) memory from unprotected groups first, and from this slice only after
+# that. This is best-effort protection, not a reservation: unused protection
+# is free for everything else, and it never causes an OOM kill by itself
+# (MemoryMin would, so it is not used). The limit only works because the
+# parent groups (user.slice, user-UID.slice, user@UID.service) are protected
+# too; see the 50-vortex.conf drop-ins in /usr/lib/systemd/system.
+#
+# CPUWeight=200: twice the default share of CPU time when the CPU is busy.
+# No effect when the CPU has idle time. IOWeight is not set because the user
+# manager is not delegated the io controller on Debian 13.
+[Unit]
+Description=Vortex games (protected)
+
+[Slice]
+MemoryLow=65%
+CPUWeight=200
