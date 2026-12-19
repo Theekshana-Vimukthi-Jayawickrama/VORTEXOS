@@ -6,8 +6,8 @@
 # that. This is best-effort protection, not a reservation: unused protection
 # is free for everything else, and it never causes an OOM kill by itself
 # (MemoryMin would, so it is not used). The limit only works because the
-# parent groups (user.slice, user-UID.slice, user@UID.service) are protected
-# too; see the 50-vortex.conf drop-ins in /usr/lib/systemd/system.
+# parent groups (vortex.slice, user.slice, user-UID.slice, user@UID.service)
+# are protected too; see vortex.slice and the 50-vortex.conf drop-ins.
 #
 # CPUWeight=200: twice the default share of CPU time when the CPU is busy.
 # No effect when the CPU has idle time. IOWeight is not set because the user

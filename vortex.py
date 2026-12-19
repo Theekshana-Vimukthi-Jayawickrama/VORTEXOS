@@ -22,7 +22,8 @@ BACKGROUND_SLICE = "vortex-background.slice"
 # Must match CPUWeight= in rootfs/usr/lib/systemd/user/vortex-background.slice.
 BACKGROUND_CPU_WEIGHT = 50
 GAMING_CPU_WEIGHT = 10
-# Raising oom_score_adj needs no privilege. Games keep the user default (100).
+# Raising oom_score_adj needs no privilege. Games keep the user-service default
+# (200 on Debian 13, measured), so background apps normally score far higher.
 BACKGROUND_OOM_SCORE = 900
 PASS_ENV = ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "MANGOHUD_CONFIG", "LANG")
 RUNNING_STATES = ("active", "activating", "reloading", "deactivating")

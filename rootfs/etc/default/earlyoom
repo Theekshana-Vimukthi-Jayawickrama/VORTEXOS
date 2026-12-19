@@ -14,9 +14,11 @@
 # --avoid  the desktop, audio, networking, OBS and known game processes.
 #
 # Games are also protected by oom_score_adj: apps in vortex-background.slice
-# run with 900, games keep the user default of 100. A game is therefore not
-# chosen while a background app is still running. This is not an absolute
-# guarantee; if the game alone exceeds RAM it can still be stopped.
+# run with 900, games keep the user-service default of 200 (measured on
+# Debian 13). oom_score is roughly (share of RAM used x 1000) + oom_score_adj,
+# and --prefer/--avoid move it by 300, so a background app normally scores
+# far above a game. This is not an absolute guarantee: a game that is not in
+# the --avoid list and uses most of the RAM can still score higher.
 #
 # systemd does not apply shell quoting to this value, so the patterns use "."
 # instead of spaces and contain no quotes. Process names are cut to 15

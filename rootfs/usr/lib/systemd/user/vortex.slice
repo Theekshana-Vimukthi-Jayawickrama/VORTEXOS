@@ -1,0 +1,11 @@
+# Vortex OS v0.2: parent of vortex-game.slice and vortex-background.slice.
+# systemd nests "vortex-game.slice" inside "vortex.slice" because of the dash
+# in the name. memory.low only counts up to the parent's protection, so this
+# parent must carry at least the game's protection (65%) for it to apply.
+# Unclaimed protection is shared with the background slice in proportion to
+# its use; it is best-effort and never reserves memory.
+[Unit]
+Description=Vortex apps
+
+[Slice]
+MemoryLow=65%
