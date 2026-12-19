@@ -1,0 +1,179 @@
+"""Static checks on the files that go into the image."""
+import json
+import re
+import shlex
+import subprocess
+import unittest
+from pathlib import Path
+
+import vortex
+import vortex_hw
+
+ROOT = Path(__file__).parent
+FS = ROOT / "rootfs"
+
+
+def text(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+class LineEndings(unittest.TestCase):
+    def test_no_crlf_in_tracked_files(self):
+        try:
+            files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True,
+                                   text=True, check=True).stdout.split()
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("git not available")
+        for name in files:
+            data = (ROOT / name).read_bytes()
+            self.assertNotIn(b"\r", data, name)
+
+
+class Memory(unittest.TestCase):
+    def test_zram(self):
+        conf = text("zram-generator.conf")
+        self.assertIn("zram-size = min(ram, 8192)", conf)
+        self.assertIn("compression-algorithm = zstd", conf)
+        self.assertEqual(vortex_hw.ZRAM_CAP_MIB, 8192)
+
+    def test_sysctl_values(self):
+        values = dict(line.replace(" ", "").split("=") for line in
+                      text("rootfs/etc/sysctl.d/90-vortex-zram.conf").splitlines()
+                      if line and not line.startswith("#"))
+        self.assertTrue(150 <= int(values["vm.swappiness"]) <= 200)
+        self.assertEqual(values["vm.page-cluster"], "0")
+        self.assertTrue(10 < int(values["vm.watermark_scale_factor"]) <= 1000)
+
+    def test_mglru(self):
+        self.assertIn("w- /sys/kernel/mm/lru_gen/enabled - - - - y",
+                      text("rootfs/usr/lib/tmpfiles.d/vortex-mglru.conf"))
+
+    def test_memory_protection_chain(self):
+        # systemd nests vortex-game.slice in vortex.slice; both need protection.
+        self.assertIn("MemoryLow=65%", text("rootfs/usr/lib/systemd/user/vortex.slice"))
+        game = text("rootfs/usr/lib/systemd/user/vortex-game.slice")
+        self.assertRegex(game, r"\nMemoryLow=\d+%\n")
+        self.assertNotRegex(game, r"\nMemoryMin=")
+        for unit in ("user.slice.d", "user-.slice.d", "user@.service.d"):
+            self.assertIn("MemoryLow=75%", text(f"rootfs/usr/lib/systemd/system/{unit}/50-vortex.conf"))
+
+    def test_earlyoom_args_survive_systemd_splitting(self):
+        line = next(l for l in text("rootfs/etc/default/earlyoom").splitlines()
+                    if l.startswith("EARLYOOM_ARGS="))
+        args = line.split("=", 1)[1].strip('"').split()
+        self.assertNotIn("'", line.split("=", 1)[1])
+        prefer = args[args.index("--prefer") + 1]
+        avoid = args[args.index("--avoid") + 1]
+        for name in ("Isolated Web Co", "firefox-esr", "vlc"):
+            self.assertRegex(name, prefer)
+        for name in ("neverball", "obs", "icewm", "Xorg", "pipewire", "wine64-preloader"):
+            self.assertRegex(name, avoid)
+            self.assertNotRegex(name, prefer)
+
+    def test_lowram_threshold_matches_profiles(self):
+        unit = text("rootfs/usr/lib/systemd/system/vortex-firefox-lowram.service")
+        self.assertIn(f"ConditionMemory=<{vortex_hw.LOW_MAX_GIB}G", unit)
+
+    def test_journal_is_capped(self):
+        conf = text("rootfs/usr/lib/systemd/journald.conf.d/50-vortex.conf")
+        self.assertIn("Storage=volatile", conf)
+        self.assertIn("RuntimeMaxUse=16M", conf)
+
+
+class Firefox(unittest.TestCase):
+    def load(self, name):
+        return json.loads(text(name))["policies"]
+
+    def test_policies_keep_safe_browsing(self):
+        for name in ("rootfs/etc/firefox-esr/policies.json",
+                     "rootfs/usr/share/vortex/firefox/policies-lowram.json"):
+            raw = text(name)
+            self.assertNotIn("safebrowsing", raw.lower())
+            self.assertNotIn("DisableSafeBrowsing", raw)
+            self.assertNotIn("fission", raw.lower())
+
+    def test_lowram_only_adds_memory_preferences(self):
+        normal = self.load("rootfs/etc/firefox-esr/policies.json")
+        self.assertEqual(normal, self.load("rootfs/usr/share/vortex/firefox/policies.json"))
+        low = self.load("rootfs/usr/share/vortex/firefox/policies-lowram.json")
+        extra = set(low["Preferences"]) - set(normal["Preferences"])
+        self.assertEqual(extra, {"dom.ipc.processCount", "dom.ipc.processPrelaunch.enabled",
+                                 "browser.sessionhistory.max_total_viewers",
+                                 "browser.cache.memory.capacity"})
+        self.assertEqual({k: v for k, v in low.items() if k != "Preferences"},
+                         {k: v for k, v in normal.items() if k != "Preferences"})
+        self.assertTrue(normal["Preferences"]["browser.tabs.unloadOnLowMemory"]["Value"])
+
+
+class Desktop(unittest.TestCase):
+    def test_packages(self):
+        names = [l.strip() for l in text("packages.list").splitlines()
+                 if l.strip() and not l.lstrip().startswith("#")]
+        self.assertEqual(len(names), len(set(names)))
+        for required in ("icewm", "earlyoom", "dbus-user-session", "systemd-zram-generator",
+                         "firefox-esr", "obs-studio", "neverball", "network-manager-applet"):
+            self.assertIn(required, names)
+        for removed in ("xfce4", "xfce4-power-manager"):
+            self.assertNotIn(removed, names)
+
+    def test_icewm_commands_use_fixed_paths_without_shell(self):
+        for name in ("menu", "toolbar", "keys"):
+            for line in text(f"rootfs/etc/X11/icewm/{name}").splitlines():
+                line = line.strip()
+                if not line or line.startswith("#") or line in ("separator", "}"):
+                    continue
+                if line.startswith("menu "):
+                    continue
+                parts = shlex.split(line)
+                # key "Keys" command... | prog/menuprog "Label" icon command...
+                command = parts[2] if parts[0] == "key" else parts[3]
+                self.assertTrue(command.startswith("/usr/"), line)
+                for bad in (";", "|", "&&", "sh -c", "$("):
+                    self.assertNotIn(bad, line)
+
+    def test_background_menu_wrapper_matches_launcher(self):
+        menu = text("rootfs/etc/X11/icewm/menu")
+        wrapper = " ".join(vortex.wrap("Browser", ["/usr/bin/firefox-esr"]))
+        self.assertIn(wrapper, menu)
+
+    def test_session_and_autologin(self):
+        session = text("rootfs/usr/share/xsessions/vortex.desktop")
+        self.assertIn("Exec=/usr/bin/icewm-session --nobg --notray", session)
+        self.assertIn("autologin-session=vortex", text("rootfs/etc/lightdm/lightdm.conf.d/50-vortex.conf"))
+        startup = text("rootfs/etc/X11/icewm/startup")
+        self.assertTrue(startup.startswith("#!/bin/sh\n"))
+        self.assertIn("/usr/local/bin/vortex --session &", startup)
+
+
+class Build(unittest.TestCase):
+    def test_build_options(self):
+        build = text("build.sh")
+        for option in ("--distribution trixie", "--architectures amd64", "--apt-recommends false",
+                       '--debootstrap-options "--variant=minbase"', '--backports "$backports"',
+                       "nomodeset", "zswap.enabled=0", "--iso-volume VORTEX_02"):
+            self.assertIn(option, build)
+        self.assertIn(f"version={vortex.VERSION}\n", build)
+
+    def test_offline_first_timers_masked(self):
+        build = text("build.sh")
+        self.assertIn("systemctl disable blueman-mechanism.service", build)
+        self.assertIn("\nlxpolkit\n", text("packages.list"))
+        for timer in ("apt-daily.timer", "apt-daily-upgrade.timer", "man-db.timer"):
+            self.assertIn(timer, build)
+        self.assertNotIn("unattended-upgrades", text("packages.list"))
+        self.assertIn("enabled=false", text("rootfs/usr/lib/NetworkManager/conf.d/50-vortex-offline.conf"))
+
+    def test_audio_on_demand(self):
+        build = text("build.sh")
+        self.assertIn("systemctl --global disable pipewire.service pipewire-pulse.service filter-chain.service", build)
+        self.assertIn("systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service", build)
+
+    def test_every_rootfs_file_is_documented(self):
+        services = text("docs/SERVICES.md") + text("docs/ARCHITECTURE.md")
+        for path in FS.rglob("*"):
+            if path.is_file():
+                self.assertIn(path.name, services, path)
+
+
+if __name__ == "__main__":
+    unittest.main()
