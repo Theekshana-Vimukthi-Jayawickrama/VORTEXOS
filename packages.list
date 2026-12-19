@@ -13,6 +13,10 @@ libpam-systemd
 dbus-user-session
 systemd-timesyncd
 polkitd
+# Small GTK polkit agent. nm-applet needs *an* agent; without this line apt
+# picks ukui-polkit, which pulls in Qt5 and OpenCV (70 extra packages,
+# measured with apt-get -s on 19 Dec 2026). Not started at login.
+lxpolkit
 kmod
 procps
 util-linux
