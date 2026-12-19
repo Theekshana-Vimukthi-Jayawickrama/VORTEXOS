@@ -45,6 +45,7 @@ class Idle(unittest.TestCase):
         cmd = vm.schedule(300, "/media/usb/idle.csv", "boot 1")
         self.assertEqual(cmd[:2], ["/usr/bin/systemd-run", "--user"])
         self.assertIn("--on-active=300s", cmd)
+        self.assertIn("--timer-property=AccuracySec=1s", cmd)
         self.assertEqual(cmd[-2:], ["--label", "boot 1"])
 
     def test_cli_requires_output(self):

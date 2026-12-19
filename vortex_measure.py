@@ -103,7 +103,8 @@ def summarize_idle(rows):
         # MemInfo is in KiB; targets are written in MB. 1 MiB = 1.048576 MB.
         mean_mb = statistics.mean(used) * 1.048576
         line = (f"{name}: measured idle RAM {statistics.mean(used):.0f} MiB "
-                f"(min {min(used):.0f}, max {max(used):.0f}; {len(items)} readings, {boots} boots)")
+                f"(min {min(used):.0f}, max {max(used):.0f}; {len(items)} readings, "
+                f"{boots} boot{'' if boots == 1 else 's'})")
         target = target_range(profile)
         if target:
             verdict = ("within" if target[0] <= mean_mb <= target[1]
@@ -184,7 +185,9 @@ def format_bench(name, stats):
 def schedule(after, out, label):
     """Re-run this tool once, later, as a transient user timer. No shell."""
     me = str(Path(__file__).resolve())
+    # AccuracySec=1s: the default (1 min) would let the reading drift late.
     cmd = [SYSTEMD_RUN, "--user", "--quiet", "--collect", f"--on-active={int(after)}s",
+           "--timer-property=AccuracySec=1s",
            "--unit=vortex-measure-idle", "/usr/bin/python3", me, "idle", "--out",
            str(Path(out).resolve())]
     if label:
