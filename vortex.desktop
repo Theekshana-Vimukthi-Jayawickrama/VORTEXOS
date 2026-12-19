@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Vortex Play
+Exec=/usr/local/bin/vortex
+Icon=applications-games
+Categories=Game;
+Terminal=false
