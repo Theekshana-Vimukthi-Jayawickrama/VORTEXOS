@@ -1,0 +1,17 @@
+# Vortex OS v0.2: on PCs with less than 6 GiB of RAM (Ultra Lite, Legacy and
+# Low profiles), switch Firefox to the low-memory policy set: fewer content
+# processes, no pre-launched process, no cached back/forward pages and a
+# smaller memory cache. Tab unloading on low memory is on for every PC.
+# Safe Browsing and site isolation stay on in both sets.
+# Must match LOW_MAX_GIB in vortex_hw.py. Runs only a fixed copy command.
+[Unit]
+Description=Vortex low-memory Firefox settings
+ConditionMemory=<6G
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/cp /usr/share/vortex/firefox/policies-lowram.json /etc/firefox-esr/policies.json
+
+[Install]
+WantedBy=multi-user.target

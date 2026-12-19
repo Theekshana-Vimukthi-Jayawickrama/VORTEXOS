@@ -1,0 +1,26 @@
+# Vortex OS v0.2 IceWM defaults. Users can override these in ~/.icewm.
+# Every taskbar monitor that polls in the background is off, so the idle
+# desktop does not wake the CPU. Battery and clock stay on.
+TaskBarShowWorkspaces=0
+TaskBarShowCPUStatus=0
+TaskBarShowNetStatus=0
+TaskBarShowMEMStatus=0
+TaskBarShowMailboxStatus=0
+TaskBarShowAPMStatus=1
+BatteryPollingPeriod=30
+TaskBarShowClock=1
+TaskBarShowTray=1
+TaskBarShowWindowListMenu=1
+SupportSemitransparency=0
+ShowThemesMenu=0
+ShowFocusModeMenu=0
+ShowHelp=0
+DesktopBackgroundColor="#101622"
+TerminalCommand="/usr/bin/xterm"
+LockCommand=""
+ShutdownCommand="/usr/bin/systemctl poweroff"
+RebootCommand="/usr/bin/systemctl reboot"
+SuspendCommand="/usr/bin/systemctl suspend"
+HibernateCommand=""
+NetStatusCommand=""
+ClockCommand=""

@@ -1,0 +1,6 @@
+# Vortex OS v0.2 offline-first VLC defaults: no first-run privacy prompt and
+# no album art or metadata downloads in the background.
+[qt]
+qt-privacy-ask=0
+[core]
+metadata-network-access=0

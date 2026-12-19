@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Vortex
+Comment=Vortex OS lightweight desktop (IceWM)
+TryExec=/usr/bin/icewm-session
+Exec=/usr/bin/icewm-session --nobg --notray
+DesktopNames=ICEWM
+X-LightDM-DesktopName=icewm

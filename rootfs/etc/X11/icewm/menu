@@ -1,0 +1,16 @@
+# Vortex OS v0.2 start menu. Apps other than Vortex Play run in the
+# lower-priority background slice with a high oom_score_adj (see docs).
+prog "Vortex Play" applications-games /usr/local/bin/vortex
+prog "Web browser" web-browser /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/firefox-esr
+prog "Files" system-file-manager /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/pcmanfm
+prog "Music and video" vlc /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/vlc
+separator
+menu "Settings" preferences-system {
+    prog "Network icon (Wi-Fi)" network-wireless /usr/bin/nm-applet
+    prog "Network connections" preferences-system-network /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/nm-connection-editor
+    prog "Sound" audio-volume-high /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/pavucontrol
+    prog "Bluetooth" bluetooth /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/blueman-manager
+    prog "Displays" video-display /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/arandr
+}
+menuprog "All programs" folder /usr/bin/icewm-menu-fdo --seps -S --limit-max-len=42
+prog "Terminal (advanced)" utilities-terminal /usr/bin/xterm

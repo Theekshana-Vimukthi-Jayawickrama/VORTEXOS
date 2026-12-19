@@ -1,0 +1,8 @@
+# Vortex OS v0.2 keys. No shell; fixed paths. wpctl talks to PipeWire,
+# which socket activation starts on first use.
+key "XF86AudioRaiseVolume"   /usr/bin/wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+
+key "XF86AudioLowerVolume"   /usr/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+key "XF86AudioMute"          /usr/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+key "XF86MonBrightnessUp"    /usr/bin/brightnessctl set 10%+
+key "XF86MonBrightnessDown"  /usr/bin/brightnessctl set 10%-
+key "Alt+Ctrl+t"             /usr/bin/xterm

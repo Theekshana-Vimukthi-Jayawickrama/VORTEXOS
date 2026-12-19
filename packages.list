@@ -1,38 +1,71 @@
+# Vortex OS v0.2 package list (Debian 13 trixie, installed without
+# Recommends on a minbase system). One package per line; "#" starts a comment.
+# Every entry is either needed at boot or only runs when used.
+# See docs/SERVICES.md for what each one leaves running.
+
+# Base system and live boot
 linux-image-amd64
 live-boot
 live-config
 live-config-systemd
 systemd-sysv
+libpam-systemd
+dbus-user-session
+systemd-timesyncd
+polkitd
+kmod
+procps
+util-linux
+ca-certificates
+
+# Graphics stack (open drivers for old and new GPUs)
 xserver-xorg
-xfce4
-lightdm
-lightdm-gtk-greeter
-network-manager
-network-manager-gnome
-pipewire-audio
-wireplumber
+x11-xserver-utils
 mesa-vulkan-drivers
 libgl1-mesa-dri
 firmware-amd-graphics
 firmware-intel-graphics
 firmware-iwlwifi
 firmware-realtek
-python3-tk
+mesa-utils
+vulkan-tools
+
+# Desktop: IceWM (taskbar, start menu and tray in one process) + LightDM
+icewm
+lightdm
+lightdm-gtk-greeter
 fonts-dejavu-core
+python3-tk
+
+# Networking, audio, Bluetooth and power (daemons start on demand where possible)
+network-manager
+network-manager-applet
+pipewire-audio
+wireplumber
+bluez
+blueman
+upower
+brightnessctl
+
+# On-demand desktop tools (no background processes)
+pcmanfm
+pavucontrol
+arandr
+xterm
+
+# Gaming
 gamemode
+mangohud
+steam-devices
 neverball
+
+# Apps
 firefox-esr
 vlc
 obs-studio
-ca-certificates
+
+# Security and memory
 apparmor
 nftables
 systemd-zram-generator
-mangohud
-upower
-bluez
-blueman
-xfce4-power-manager
-mesa-utils
-vulkan-tools
-steam-devices
+earlyoom
