@@ -8,8 +8,9 @@ live-boot were left out because a container does not boot). The
 service commands from the `build.sh` hook were then applied, and
 `systemctl list-unit-files --state=enabled` was read before and after.
 
-This shows what is *enabled*, which is what a boot would start. It is not a
-measurement of a booted system. The real build writes the same lists into
+This shows what is *enabled*. The built ISO was then booted in QEMU/KVM and
+the running services were read inside it; see "Measured in the booted ISO"
+below. The real build writes the same lists into
 the image at `/usr/share/doc/vortex/` (`enabled-system-units.txt`,
 `enabled-user-units.txt`, `xdg-autostart.txt`, `packages-by-size.txt`) and
 prints them in the build log, so every ISO can be checked.
@@ -28,10 +29,12 @@ prints them in the build log, so every ISO can be checked.
 | `blueman-mechanism.service` | enabled | **disabled** | no | Python root helper; D-Bus starts it when the Bluetooth manager needs it |
 | `nftables.service` | — | **enabled** | no (oneshot) | loads the firewall, then exits |
 | `vortex-firefox-lowram.service` | — | **enabled** | no (oneshot) | under 6 GiB only: copies `policies-lowram.json` over `policies.json`, then exits |
+| `vortex-ultralite-memory.service` | — | **enabled** | no (oneshot) | under 2.5 GiB only: transparent huge pages off, `min_free_kbytes` 8192 |
+| `udisks2.service` | enabled | **disabled** | no | USB mounting for the file manager; D-Bus starts it when needed |
 | `apparmor.service` | enabled | enabled | no (oneshot) | loads AppArmor profiles |
 | `live-config.service` | enabled | enabled | no (oneshot) | live user, autologin, hostname |
 | `systemd-pstore.service` | enabled | enabled | no (oneshot) | saves kernel crash records if any |
-| `getty@.service` | enabled | enabled | one getty on tty1 | text-console recovery login; other consoles start only when switched to |
+| `getty@.service` | enabled | enabled | one getty on tty1 | text-console login prompt for recovery. live-config's automatic login on the consoles is off (`live-config.nottyautologin`), which removed a `login` and a shell (about 7 MiB) |
 | `remote-fs.target` | enabled | enabled | no | target, no process |
 
 Always running from the base system (static units): systemd, journald
@@ -54,9 +57,9 @@ Already masked by Debian (sysv stubs): `cryptdisks`, `cryptdisks-early`,
 
 ### Started on demand only (D-Bus activation)
 
-`polkitd`, `upower`, `wpa_supplicant` (when NetworkManager sees a Wi-Fi
-device), `org.freedesktop.hostname1` / `locale1` / `timedate1`,
-`nm-priv-helper`, `blueman-mechanism`. None run at idle.
+`polkitd`, `upower`, `udisks2`, `wpa_supplicant` (when NetworkManager sees a
+Wi-Fi device), `org.freedesktop.hostname1` / `locale1` / `timedate1`,
+`nm-priv-helper`, `blueman-mechanism`. None ran at idle in the VM.
 
 ## User services (per login)
 
@@ -80,19 +83,36 @@ packages and are ignored:
 
 | File | Package | Replacement in Vortex |
 |---|---|---|
-| `nm-applet.desktop` | network-manager-applet | started by `vortex --session` except on Ultra Lite; Menu → Settings → Network icon |
+| `nm-applet.desktop` | network-manager-applet | started by `vortex --session` on Mid, High and Laptop only (it measured 61 MiB PSS); others use "Wi-Fi & network" in Vortex Play or Menu → Settings → Network icon |
 | `blueman.desktop` | blueman | Menu → Settings → Bluetooth (on demand) |
 | `lxpolkit.desktop` | lxpolkit | not started; NetworkManager allows the active local session without a password prompt |
 
 What does start at login, from `/etc/X11/icewm/startup`:
 
 1. `xsetroot -solid '#101622'` (sets the background colour and exits);
-2. `vortex --session`: starts `nm-applet` if the profile keeps it, then
+2. `vortex --session`: starts `nm-applet` on Mid, High and Laptop, then
    opens Vortex Play (which can be closed).
 
 `icewm-session` itself runs with `--nobg --notray`, so no wallpaper process.
 The session file is `/usr/share/xsessions/vortex.desktop` and LightDM uses it
 via `/etc/lightdm/lightdm.conf.d/50-vortex.conf`.
+
+## Measured in the booted ISO (QEMU/KVM, 19 Dec 2026)
+
+Running system services after five idle minutes (same at 2, 4 and 8 GB):
+dbus, earlyoom, getty@tty1, lightdm, NetworkManager, systemd-journald,
+systemd-logind, systemd-timesyncd, systemd-udevd, user@1000. No failed units.
+Running user services: only the session D-Bus (PipeWire starts on first
+sound). `bluetooth` was inactive because the VM has no Bluetooth adapter.
+
+Found and fixed by booting the ISO:
+
+| Problem | Cause | Fix |
+|---|---|---|
+| LightDM showed a login screen; no live user | live-config only recommends `user-setup`, and the image installs no recommends | `user-setup` added to `packages.list` |
+| USB stick detected but could not be mounted without root | no `udisks2` | `gvfs` added (pulls `udisks2`); `udisks2.service` disabled at boot, D-Bus starts it |
+| `login` + shell running on tty1 | live-config autologin on text consoles | `live-config.nottyautologin` boot option |
+| `polkitd` running at idle | started by `nm-applet` | `nm-applet` on demand on low profiles |
 
 ## Package findings
 
@@ -119,6 +139,20 @@ via `/etc/lightdm/lightdm.conf.d/50-vortex.conf`.
 | `50-vortex.conf` (lightdm.conf.d) | Vortex session |
 | `earlyoom` | earlyoom options |
 | `policies.json`, `policies-lowram.json`, `vortex-firefox-lowram.service` | Firefox |
+| `vortex-ultralite-memory.service` | THP off and smaller `min_free_kbytes` under 2.5 GiB |
 | `50-vortex-offline.conf` | no NetworkManager connectivity checks |
 | `vlcrc` | no VLC metadata downloads or first-run prompt |
 | `preferences`, `menu`, `toolbar`, `keys`, `startup`, `vortex.desktop` | IceWM desktop |
+
+## 0.3 memory experiment
+
+The oneshot vortex-compact-memory.service disables transparent huge pages on machines with 2.5 to under 9 GiB of visible RAM. It leaves min_free_kbytes untouched. Append vortex.keep_thp to the kernel command line to compare with the original behaviour. Game performance on actual hardware remains unmeasured.
+
+## 0.4 driver manager
+
+vortex-drivers.service runs vortex-probe once before the display manager.
+org.vortex.probe.policy permits the active local session to request that
+same fixed offline operation. No arguments, package actions or network access
+are delegated to this launcher. vortex-drivers.desktop opens the unprivileged
+manager. nvidia.sources and backports.sources are explicit opt-in APT source
+lists for the corresponding administrator operations.

@@ -5,18 +5,28 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.2"
+VERSION = "0.4"
 APPS = {
     "Neverball": ["/usr/games/neverball"],
+    "Neverputt": ["/usr/games/neverputt"],
+    "Chromium B.S.U.": ["/usr/games/chromium-bsu"],
+    "OpenTTD": ["/usr/games/openttd"],
+    "Windows game": ["/usr/bin/wine"],
+    "GOG · Minigalaxy": ["/usr/games/minigalaxy"],
     "Browser": ["/usr/bin/firefox-esr"],
     "Music & video": ["/usr/bin/vlc"],
     "OBS Studio": ["/usr/bin/obs"],
 }
-GAMES = ("Neverball",)
+GAMES = ("Neverball", "Neverputt", "Chromium B.S.U.", "OpenTTD", "Windows game")
+WINE_DEMOS = {
+    "32": "/usr/lib/i386-linux-gnu/wine/i386-windows/winemine.exe",
+    "64": "/usr/lib/x86_64-linux-gnu/wine/x86_64-windows/winemine.exe",
+}
 SYSTEMD_RUN = "/usr/bin/systemd-run"
 SYSTEMCTL = "/usr/bin/systemctl"
 CHOOM = "/usr/bin/choom"
 NM_APPLET = "/usr/bin/nm-applet"
+WPCTL = "/usr/bin/wpctl"
 GAME_SLICE = "vortex-game.slice"
 BACKGROUND_SLICE = "vortex-background.slice"
 # Must match CPUWeight= in rootfs/usr/lib/systemd/user/vortex-background.slice.
@@ -25,7 +35,7 @@ GAMING_CPU_WEIGHT = 10
 # Raising oom_score_adj needs no privilege. Games keep the user-service default
 # (200 on Debian 13, measured), so background apps normally score far higher.
 BACKGROUND_OOM_SCORE = 900
-PASS_ENV = ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "MANGOHUD_CONFIG", "LANG")
+PASS_ENV = ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "MANGOHUD_CONFIG", "LANG", "WINEPREFIX")
 RUNNING_STATES = ("active", "activating", "reloading", "deactivating")
 
 
@@ -35,6 +45,32 @@ def gaming_mode_command(on):
     weight = GAMING_CPU_WEIGHT if on else BACKGROUND_CPU_WEIGHT
     return [SYSTEMCTL, "--user", "set-property", "--runtime", BACKGROUND_SLICE,
             f"CPUWeight={weight}"]
+
+
+def audio_ready(timeout=6.0, runner=subprocess.run, clock=None, sleep=None):
+    """Wake PipeWire (socket-activated) and wait until a default output exists.
+
+    PipeWire starts only when first used. Measured in a VM, the first output
+    appears about 3 s after that, and a game that opens audio earlier can end
+    up silent. Returns True when an output is ready, False on timeout or if
+    wpctl is missing. Never blocks longer than timeout.
+    """
+    import time
+    clock = clock or time.monotonic
+    sleep = sleep or time.sleep
+    if not os.access(WPCTL, os.X_OK):
+        return False
+    end = clock() + timeout
+    while True:
+        try:
+            if runner([WPCTL, "inspect", "@DEFAULT_AUDIO_SINK@"], capture_output=True,
+                      timeout=2).returncode == 0:
+                return True
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        if clock() >= end:
+            return False
+        sleep(0.3)
 
 
 def unit_name(name):
@@ -61,9 +97,11 @@ def wrap(name, args, user_manager=True, env=None):
         for key in PASS_ENV:
             if env and key in env:
                 cmd += ["-E", key]
+        if name == "Windows game":
+            cmd += ["--expand-environment=no", "-p", "ExitType=cgroup"]
         return cmd + ["--"] + list(args)
     scope = [SYSTEMD_RUN, "--user", "--quiet", "--collect", "--scope"]
-    if name == "OBS Studio":
+    if name in ("OBS Studio", "GOG · Minigalaxy", "Steam", "Epic via Heroic"):
         return scope + [f"--slice={GAME_SLICE}", "--"] + list(args)
     return ([CHOOM, "-n", str(BACKGROUND_OOM_SCORE), "--"] + scope
             + [f"--slice={BACKGROUND_SLICE}", "--"] + list(args))
@@ -91,26 +129,77 @@ class UnitHandle:
         return None if state in RUNNING_STATES else 0
 
 
-def obs_running():
+def process_running(comm):
+    """True if a process of this user has the given name (kernel comm)."""
     for entry in Path("/proc").glob("[0-9]*/comm"):
         try:
-            if entry.stat().st_uid == os.getuid() and entry.read_text().strip() == "obs":
+            if entry.stat().st_uid == os.getuid() and entry.read_text().strip() == comm:
                 return True
         except OSError:
             continue
     return False
 
 
+def obs_running():
+    return process_running("obs")
+
+
 def command(name, stream, gamemode, overlay=False):
     if name == "OBS Studio" and not stream:
         raise ValueError("Select Stream first.")
     args = APPS[name].copy()
-    if name == "Neverball":
+    if name in GAMES and name != "Windows game":
         if overlay:
             args.insert(0, "/usr/bin/mangohud")
         if not stream and gamemode:
             args.insert(0, "/usr/games/gamemoderun")
     return args
+
+
+def windows_game(path):
+    """Only accept an existing local x86 or x86-64 PE executable."""
+    path = Path(path).resolve(strict=True)
+    if path.suffix.lower() != ".exe" or not path.is_file():
+        raise ValueError("Choose a Windows game (.exe).")
+    with path.open("rb") as f:
+        header = f.read(64)
+        if len(header) == 64 and header[:2] == b"MZ":
+            f.seek(int.from_bytes(header[60:], "little"))
+            if f.read(4) == b"PE\0\0" and f.read(2) in (b"\x64\x86", b"\x4c\x01"):
+                return str(path)
+    raise ValueError("Only x86 and x64 Windows games are supported in this build.")
+
+
+def wine_folder(parent):
+    """Confine a new prefix to its own user-private directory on Linux storage."""
+    base = Path(parent).resolve(strict=True)
+    prefix = base / "VortexWine"
+    prefix.mkdir(mode=0o700, exist_ok=True)
+    if prefix.is_symlink() or prefix.stat().st_uid != os.getuid() or prefix.stat().st_mode & 0o077:
+        raise ValueError("Choose a private Linux folder on a drive with Unix permissions.")
+    import tempfile
+    with tempfile.TemporaryDirectory(dir=prefix) as probe:
+        (Path(probe) / "link").symlink_to(".")
+    return str(prefix)
+
+
+def compatibility_db(folder, title="", renderer="", status="", notes="", machine=""):
+    """User-maintained records. Never run instructions from a game report."""
+    import sqlite3
+    import contextlib
+    path = Path(folder) / "vortex-games.sqlite3"
+    if path.is_symlink():
+        raise ValueError("Choose a regular database file.")
+    with contextlib.closing(sqlite3.connect(path, timeout=2)) as db, db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("CREATE TABLE IF NOT EXISTS reports "
+                   "(game TEXT, renderer TEXT, status TEXT, notes TEXT, machine TEXT, "
+                   "tested TEXT DEFAULT CURRENT_TIMESTAMP)")
+        if title.strip():
+            db.execute("INSERT INTO reports(game,renderer,status,notes,machine) VALUES(?,?,?,?,?)",
+                       (title.strip()[:120], renderer, status, notes[:300], machine))
+        return db.execute("SELECT game,renderer,status,notes,machine,tested FROM reports "
+                          "ORDER BY rowid DESC LIMIT 500").fetchall()
 
 
 def read(path, default="unknown"):
@@ -135,7 +224,7 @@ def profile_settings(result):
         import vortex_hw
         return vortex_hw.SETTINGS[result["profile"] if result else "Low"]
     except Exception:
-        return {"mangohud": False, "close_launcher": True, "network_icon": True}
+        return {"mangohud": False, "close_launcher": True, "network_icon": False}
 
 
 def report(result=None):
@@ -182,6 +271,39 @@ def backup(folder, target):
     return len(paths)
 
 
+def restore_saves(archive, destination, limit=512 * 1024 * 1024):
+    """Extract into a new folder only. Reject ambiguous paths and ZIP bombs."""
+    import shutil
+    from zipfile import ZipFile
+    target = Path(destination)
+    with ZipFile(archive) as z:
+        items = z.infolist()
+        if not items or len(items) > 10000 or sum(i.file_size for i in items) > limit:
+            raise ValueError("Choose a backup of up to 10,000 files and 512 MiB.")
+        for item in items:
+            parts = item.filename.rstrip("/").split("/")
+            if (any(p in ("", ".", "..") for p in parts) or ":" in item.filename
+                    or "\\" in item.filename or item.flag_bits & 1):
+                raise ValueError("Unsupported or unsafe ZIP entry.")
+        target.mkdir(mode=0o700)
+        try:
+            count = 0
+            for item in items:
+                if item.is_dir():
+                    continue
+                path = target / item.filename
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(item) as src, path.open("xb") as dst:
+                    shutil.copyfileobj(src, dst)
+                count += 1
+            if not count:
+                raise ValueError("No saves found.")
+            return count
+        except Exception:
+            shutil.rmtree(target, ignore_errors=True)
+            raise
+
+
 def memory():
     data = {line.split(':')[0]: int(line.split()[1])
             for line in Path('/proc/meminfo').read_text().splitlines()
@@ -191,9 +313,12 @@ def memory():
 
 def start(name, args, env=None, user_manager=False, popen=subprocess.Popen):
     """Launch an app. Returns an object with poll(), like Popen."""
+    options = {}
+    if name == "Windows game":
+        options["cwd"] = str(Path(args[-1]).parent)
     final = wrap(name, args, user_manager, env)
     if user_manager and name in GAMES:
-        runner = popen(final, env=env)
+        runner = popen(final, env=env, **options)
         try:
             code = runner.wait(timeout=15)
         except subprocess.TimeoutExpired:
@@ -201,8 +326,16 @@ def start(name, args, env=None, user_manager=False, popen=subprocess.Popen):
         if code == 0:
             return UnitHandle(unit_name(name))
         # systemd refused the transient unit: launch directly, without Gaming Mode.
-        return popen(list(args), env=env)
-    return popen(final, env=env)
+        return popen(list(args), env=env, **options)
+    return popen(final, env=env, **options)
+
+
+def network_icon(popen=subprocess.Popen, running=process_running):
+    """Start the Wi-Fi / network tray icon on demand. Returns True if started."""
+    if running("nm-applet") or not os.access(NM_APPLET, os.X_OK):
+        return False
+    popen([NM_APPLET])
+    return True
 
 
 def session_start(settings, popen=subprocess.Popen):
@@ -215,6 +348,41 @@ def session_start(settings, popen=subprocess.Popen):
         except OSError:
             pass
     return started
+
+
+# Main launcher labels. Game titles and product names stay unchanged.
+LANGUAGES = ("English", "සිංහල", "தமிழ்")
+LABELS = {
+    "Play session": ("ක්‍රීඩා අරඹන්න", "விளையாடுங்கள்"),
+    "Non-Stream": ("සාමාන්‍ය ක්‍රීඩා", "வழக்கமான முறை"),
+    "Stream": ("සජීවී විකාශය", "நேரலை"),
+    "Browser": ("වෙබ් බ්‍රවුසරය", "இணைய உலாவி"),
+    "Music & video": ("සංගීතය සහ වීඩියෝ", "இசை மற்றும் காணொளி"),
+    "Driver Manager": ("ඩ්‍රයිවර් කළමනාකරු", "இயக்கி மேலாளர்"),
+    "System check": ("පද්ධතිය පරීක්ෂා කරන්න", "கணினி விவரங்கள்"),
+    "Wi-Fi & network": ("Wi-Fi සහ ජාලය", "Wi-Fi மற்றும் பிணையம்"),
+    "Export saves to ZIP": ("ZIP ලෙස සුරකින්න", "ZIP ஆகச் சேமி"),
+    "Restore saves": ("නැවත ලබාගන්න", "மீட்டெடு"),
+    "FPS & temperatures  ·  Linux games": ("Linux ක්‍රීඩා සඳහා FPS සහ උෂ්ණත්වය",
+                                           "Linux விளையாட்டுகளில் FPS மற்றும் வெப்பநிலை"),
+    "Close Vortex Play while a game runs (frees memory)": (
+        "ක්‍රීඩාව ඇරඹෙන විට Vortex Play වසන්න", "விளையாட்டு தொடங்கும்போது Vortex Play ஐ மூடு"),
+    "Live session   •   Local changes disappear on reboot": (
+        "නැවත පණගැන්වීමේදී වෙනස්කම් මැකේ", "மறுதொடக்கத்தில் மாற்றங்கள் அழியும்"),
+    "OBS available on demand. No automatic broadcast.": (
+        "විකාශය සඳහා OBS විවෘත කරන්න.", "நேரலைக்கு OBS ஐத் திறக்கவும்."),
+    "GameMode requested for the next game, if installed.": (
+        "තිබේ නම් ඊළඟ ක්‍රීඩාවට GameMode යොදාගනී.", "இருந்தால் அடுத்த விளையாட்டில் GameMode இயங்கும்."),
+    "Gaming Mode: background apps get less CPU while a game runs.": (
+        "ක්‍රීඩා කරන විට අනෙක් යෙදුම්වල CPU ප්‍රමුඛතාව අඩු වේ.",
+        "விளையாடும்போது பிற செயலிகளின் CPU முன்னுரிமை குறையும்."),
+}
+
+
+def translated(text, language):
+    if language == 0 or text not in LABELS:
+        return text
+    return LABELS[text][language - 1]
 
 
 def main(session=False):
@@ -230,21 +398,31 @@ def main(session=False):
     root = tk.Tk()
     root.title("Vortex  /  Play")
     bg, panel, mint = "#101622", "#223049", "#69ebc6"
-    root.configure(bg=bg, padx=26, pady=22)
+    root.configure(bg=bg, padx=20, pady=3)
     root.resizable(False, False)
+    menu = tk.Menu(root)
+    root.config(menu=menu)
+    library = tk.Menu(menu, tearoff=False)
+    menu.add_cascade(label="Game tools", menu=library)
+    language = tk.IntVar(value=0)
+    languages = tk.Menu(menu, tearoff=False)
+    menu.add_cascade(label="Language", menu=languages)
+    for i, name in enumerate(LANGUAGES):
+        languages.add_radiobutton(label=name, value=i, variable=language, command=lambda: refresh())
     stream = obs_running()
     game = studio = None
     def label(text, size=11, color="white"):
         item = tk.Label(root, text=text, fg=color, bg=bg, font=("DejaVu Sans", size))
-        item.pack(anchor="w", pady=5)
+        item.pack(anchor="w", pady=2)
         return item
-    label(f"V O R T E X    /    {VERSION}    LIVE", 10, mint)
-    label("Play session", 23)
+    live = "boot=live" in read("/proc/cmdline", "").split()
+    label(f"V O R T E X    /    {VERSION}" + ("    LIVE" if live else ""), 10, mint)
+    label("Play session", 18)
     modes = tk.Frame(root, bg=bg)
-    modes.pack(fill="x", pady=8)
+    modes.pack(fill="x", pady=3)
     def button(parent, title, action):
         return tk.Button(parent, text=title, command=action, bg=panel, fg="white",
-                         relief="flat", padx=16, pady=10, font=("DejaVu Sans", 11))
+                         relief="flat", padx=16, pady=4, font=("DejaVu Sans", 11))
     def active(proc):
         return proc is not None and proc.poll() is None
     def select(value):
@@ -259,15 +437,191 @@ def main(session=False):
     for item in choices:
         item.pack(side="left", expand=True, fill="x", padx=2)
     note = label("", 10, "#b9cbe3")
-    def launch(name):
+    def playing():
+        return active(game) or (user_manager and any(
+            active(UnitHandle(unit_name(title))) for title in GAMES))
+
+    def open_client(paths, title):
+        for path in paths:
+            if os.access(path, os.X_OK) and Path(path).is_file():
+                try:
+                    start(title, [path], dict(os.environ), user_manager)
+                except OSError as err:
+                    messagebox.showerror(title, str(err))
+                return
+        messagebox.showinfo(title, f"{title} is not installed on this system. "
+                            "Use an installed client or play one of the four offline games.")
+    clients = tk.Menu(menu, tearoff=False)
+    menu.add_cascade(label="Stores", menu=clients)
+    clients.add_command(label="GOG · Minigalaxy", command=lambda: launch("GOG · Minigalaxy"))
+    for title, paths in (("Steam", ("/usr/games/steam", "/usr/bin/steam")),
+                         ("Epic via Heroic", ("/usr/bin/heroic", "/opt/Heroic/heroic"))):
+        installed = any(os.access(path, os.X_OK) for path in paths)
+        clients.add_command(label=title + ("" if installed else " (not installed)"),
+                            state="normal" if installed else "disabled",
+                            command=lambda paths=paths, title=title: open_client(paths, title))
+
+    def compatibility():
+        import sqlite3
+        from tkinter import ttk
+        folder = filedialog.askdirectory(title="Open or create a game log on a trusted drive")
+        if not folder:
+            return
+        view = tk.Toplevel(root)
+        view.title("My game compatibility log · latest 500 tests")
+        title, notes, query = (tk.StringVar() for _ in range(3))
+        engine = tk.StringVar(value="Wine")
+        result = tk.StringVar(value="Playable")
+        tk.Label(view, text="Search games").pack(anchor="w")
+        tk.Entry(view, textvariable=query).pack(fill="x")
+        columns = ("Game", "Graphics", "Result", "Notes", "Profile", "Date")
+        table = ttk.Treeview(view, columns=columns, show="headings", height=9)
+        for col, width in zip(columns, (145, 85, 95, 215, 80, 95)):
+            table.heading(col, text=col)
+            table.column(col, width=width)
+        table.pack(fill="both", expand=True)
+        form = tk.Frame(view)
+        form.pack(fill="x")
+        for i, (text, var, values) in enumerate((
+                ("Game", title, ()), ("Graphics", engine, ("Wine", "DXVK", "Native", "Other")),
+                ("Result", result, ("Playable", "Issues", "Won't start")), ("Notes", notes, ()))):
+            tk.Label(form, text=text).grid(row=0, column=i)
+            field = (ttk.Combobox(form, textvariable=var, values=values, state="readonly", width=13)
+                     if values else tk.Entry(form, textvariable=var, width=26))
+            field.grid(row=1, column=i)
+        records = []
+        def render(*_):
+            table.delete(*table.get_children())
+            for row in records:
+                if query.get().casefold() in str(row[0]).casefold():
+                    table.insert("", "end", values=(*row[:-1], str(row[-1])[:10]))
+        def reload(save=False):
+            if save and not title.get().strip():
+                messagebox.showinfo("Game log", "Enter a game title.", parent=view)
+                return
+            try:
+                records[:] = compatibility_db(folder, title.get() if save else "",
+                    engine.get(), result.get(), notes.get(), (hardware or {}).get("profile", "?"))
+            except (sqlite3.Error, ValueError, OSError) as err:
+                messagebox.showerror("Game log", str(err), parent=view)
+                return
+            query.set("")
+        query.trace_add("write", render)
+        tk.Button(view, text="Save test", command=lambda: reload(True)).pack()
+        reload()
+    library.add_command(label="My compatibility log…", command=compatibility)
+
+    def select_storage():
+        if playing():
+            messagebox.showinfo("Wine", "Close your game first.")
+            return
+        if not messagebox.askyesno("Wine storage",
+                "Choose a trusted Linux drive with free space for Windows games. "
+                "Wine will use a VortexWine folder there. Existing Wine data in that folder "
+                "can run programs. Choose the same folder again after each reboot."):
+            return
+        folder = filedialog.askdirectory(title="Choose storage for Wine")
+        if folder:
+            try:
+                os.environ["WINEPREFIX"] = wine_folder(folder)
+            except (ValueError, OSError) as err:
+                messagebox.showerror("Wine storage", str(err))
+            else:
+                messagebox.showinfo("Wine storage", os.environ["WINEPREFIX"])
+    library.add_command(label="Choose Wine storage…", command=select_storage)
+    library.add_command(label="Open Wine C: drive", command=lambda: open_drive())
+
+    def open_drive():
+        drive = Path(os.environ.get("WINEPREFIX", Path.home() / ".wine")) / "drive_c"
+        if drive.is_dir():
+            subprocess.Popen(["/usr/bin/pcmanfm", str(drive)])
+        else:
+            messagebox.showinfo("Wine", "Open a Windows game or installer first.")
+
+    def setup_dxvk(action):
+        if playing() or process_running("wineserver") or process_running("wineserver64"):
+            messagebox.showinfo("Wine", "Close games and Wine first.")
+            return
+        if action == "install" and (not hardware or hardware.get("vulkan") is not True):
+            messagebox.showinfo("DXVK", "Hardware Vulkan was not detected. Use standard Wine.")
+            return
+        if not messagebox.askyesno("Wine graphics",
+                f"{action.title()} DXVK for the selected Wine prefix? "
+                "DXVK needs a compatible Vulkan driver. Use Uninstall to return to WineD3D. "
+                "Initial setup may take several minutes and over 1 GB of live storage."):
+            return
+        try:
+            task = subprocess.Popen(["/usr/bin/dxvk-setup", action, "-y"],
+                                    stdin=subprocess.DEVNULL)
+        except OSError as err:
+            messagebox.showerror("DXVK", str(err))
+            return
+        wait = tk.Toplevel(root)
+        wait.title("Wine graphics")
+        tk.Label(wait, text="Configuring DXVK…", padx=40, pady=24).pack()
+        wait.transient(root)
+        wait.grab_set()
+        wait.protocol("WM_DELETE_WINDOW", lambda: None)
+        def check():
+            if task.poll() is None:
+                wait.after(500, check)
+                return
+            wait.destroy()
+            if task.returncode:
+                messagebox.showerror("DXVK", "Setup failed. Check free space and Wine.")
+            else:
+                messagebox.showinfo("DXVK", "Setup finished. Test your game now.")
+        check()
+
+    library.add_command(label="Install DXVK for Wine", command=lambda: setup_dxvk("install"))
+    library.add_command(label="Uninstall DXVK", command=lambda: setup_dxvk("uninstall"))
+
+    for bits, demo_path in WINE_DEMOS.items():
+        library.add_command(label=f"Test Wine · {bits}-bit Winemine",
+                            command=lambda path=demo_path: launch("Windows game", path))
+
+    def launch(name, demo=None):
         nonlocal game, studio
         if name == "OBS Studio" and (active(studio) or obs_running()):
             return
-        if name == "Neverball" and active(game):
+        if name in GAMES and playing():
+            messagebox.showinfo("Game running", "Close your current game first.")
             return
         args = command(name, stream, os.access('/usr/games/gamemoderun', os.X_OK),
                        overlay.get())
+        if name == "Windows game":
+            path = demo or filedialog.askopenfilename(title="Select a trusted Windows game",
+                                              filetypes=[("Windows game", "*.exe *.EXE")])
+            if not path:
+                return
+            try:
+                args.append(windows_game(path))
+            except (ValueError, OSError) as err:
+                messagebox.showerror("Cannot open game", str(err))
+                return
+            import shutil
+            prefix = Path(os.environ.get("WINEPREFIX", Path.home() / ".wine"))
+            try:
+                if not (prefix / "system.reg").is_file() and shutil.disk_usage(
+                        prefix if prefix.is_dir() else prefix.parent).free < 1500 * 1024**2:
+                    if not messagebox.askyesno("Low free space",
+                            "Wine may run out of space. Use Game tools → Choose Wine storage "
+                            "to select a Linux drive. Try here anyway?"):
+                        return
+            except OSError as err:
+                messagebox.showerror("Wine storage", str(err))
+                return
+            if not messagebox.askyesno("Run with Wine?",
+                    f"{args[-1]}\n\nOnly run games you trust. Wine can access your files. "
+                    "The first launch needs extra RAM and may take a minute. "
+                    "Some games will not work."):
+                return
         env = dict(os.environ)
+        if name in GAMES:
+            root.config(cursor="watch")
+            root.update_idletasks()
+            audio_ready()  # at most 6 s; avoids a silent game on first sound
+            root.config(cursor="")
         if "/usr/bin/mangohud" in args:
             env["MANGOHUD_CONFIG"] = "fps,frametime,cpu_temp,gpu_temp,ram"
         try:
@@ -284,21 +638,52 @@ def main(session=False):
             studio = child
         root.iconify()
     cards = {}
-    for name in APPS:
-        cards[name] = button(root, name, lambda name=name: launch(name))
-        cards[name].pack(fill="x", pady=3)
+    grid = tk.Frame(root, bg=bg)
+    grid.pack(fill="x")
+    for col in (0, 1):
+        grid.columnconfigure(col, weight=1, uniform="cards")
+    for index, name in enumerate(APPS):
+        title = "Wine · 32/64-bit EXE…" if name == "Windows game" else name
+        cards[name] = button(grid, title, lambda name=name: launch(name))
+        cards[name].grid(row=index // 2, column=index % 2, sticky="ew", padx=2, pady=2)
+    def open_guide():
+        args = APPS["Browser"] + ["file:///usr/share/vortex/games.html"]
+        try:
+            start("Browser", args, dict(os.environ), user_manager)
+        except OSError as err:
+            messagebox.showerror("Game guide", str(err))
+    menu.add_command(label="Game guide · EN / SI / TA", command=open_guide)
     overlay = tk.BooleanVar(value=settings["mangohud"])
     close_after = tk.BooleanVar(value=settings["close_launcher"])
-    for text, variable in (("FPS & temperatures  ·  Neverball", overlay),
+    for text, variable in (("FPS & temperatures  ·  Linux games", overlay),
                            ("Close Vortex Play while a game runs (frees memory)", close_after)):
         tk.Checkbutton(root, text=text, variable=variable,
                        bg=bg, fg=mint, selectcolor=panel, activebackground=bg,
                        activeforeground=mint).pack(anchor="w", pady=2)
-    button(root, "System check",
-           lambda: messagebox.showinfo("System check", report(hardware))).pack(fill="x")
+    system = tk.Frame(root, bg=bg)
+    system.pack(fill="x")
+    def drivers():
+        try:
+            subprocess.Popen(["/usr/local/lib/vortex/vortex_drivers.py"])
+        except OSError as err:
+            messagebox.showerror("Driver Manager", str(err))
+    for title, action in (("System check", lambda: messagebox.showinfo("System check", report(hardware))),
+                          ("Driver Manager", drivers)):
+        button(system, title, action).pack(side="left", fill="x", expand=True, padx=2)
+    def network():
+        try:
+            started = network_icon()
+        except OSError as err:
+            messagebox.showerror("Network", str(err))
+            return
+        messagebox.showinfo("Wi-Fi & network",
+                            "The network icon is now in the taskbar, next to the clock. "
+                            "Click it to choose a Wi-Fi network." if started else
+                            "The network icon is already in the taskbar, next to the clock.")
+    button(root, "Wi-Fi & network", network).pack(fill="x", pady=3)
     def export():
-        if active(game):
-            messagebox.showinfo("Save backup", "Close Neverball before exporting saves.")
+        if playing():
+            messagebox.showinfo("Save backup", "Close your game before exporting saves.")
             return
         folder = filedialog.askdirectory(title="Select only your game save folder")
         if not folder:
@@ -312,16 +697,51 @@ def main(session=False):
                 messagebox.showerror("Backup failed", str(err))
             else:
                 messagebox.showinfo("Backup complete", f"{count} files exported to {target}")
-    button(root, "Export saves to ZIP", export).pack(fill="x", pady=3)
+    def restore():
+        from zipfile import BadZipFile
+        if playing():
+            messagebox.showinfo("Save restore", "Close your game first.")
+            return
+        archive = filedialog.askopenfilename(title="Choose a backup", filetypes=[("ZIP", "*.zip")])
+        if not archive:
+            return
+        folder = filedialog.askdirectory(title="Choose where to create Restored saves")
+        if folder:
+            destination = Path(folder) / "Restored saves"
+            try:
+                count = restore_saves(archive, destination)
+            except (ValueError, OSError, BadZipFile, RuntimeError) as err:
+                messagebox.showerror("Restore failed", str(err))
+            else:
+                messagebox.showinfo("Restored", f"{count} files in {destination}. "
+                                    "Copy the saves to your game's save folder.")
+    saves = tk.Frame(root, bg=bg)
+    saves.pack(fill="x")
+    for title, callback in (("Export saves to ZIP", export), ("Restore saves", restore)):
+        button(saves, title, callback).pack(side="left", fill="x", expand=True, padx=2, pady=3)
     meter = label("", 10, mint)
-    label("Live session   •   Local changes disappear on reboot", 9, "#b9cbe3")
+    if live:
+        label("Live session   •   Local changes disappear on reboot", 9, "#b9cbe3")
+    def labels(parent):
+        for child in parent.winfo_children():
+            if isinstance(child, (tk.Label, tk.Button, tk.Checkbutton)):
+                text = child.cget("text")
+                if text in LABELS:
+                    yield child, text
+            elif isinstance(child, tk.Frame):
+                yield from labels(child)
+    localizable = list(labels(root))
     def refresh():
+        lang = language.get()
+        for widget, original in localizable:
+            widget.config(text=translated(original, lang))
         for index, item in enumerate(choices):
             item.config(bg=mint if index == stream else panel, fg=bg if index == stream else "white")
-        note.config(text="OBS available on demand. No automatic broadcast." if stream
-                    else "GameMode requested for the next game, if installed.")
+        hint = translated("OBS available on demand. No automatic broadcast." if stream
+                          else "GameMode requested for the next game, if installed.", lang)
         if user_manager:
-            note.config(text=note.cget("text") + "\nGaming Mode: background apps get less CPU while a game runs.")
+            hint += "\n" + translated("Gaming Mode: background apps get less CPU while a game runs.", lang)
+        note.config(text=hint)
         cards["OBS Studio"].config(state="normal" if stream else "disabled")
     def update_panel():
         if not stream and obs_running():

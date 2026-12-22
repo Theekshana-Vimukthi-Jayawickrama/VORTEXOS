@@ -10,9 +10,11 @@ away security, hardware support or stability.
 |---|---|
 | **Target** | An engineering goal. Not a result. |
 | **Measured (Docker/Xvfb)** | Measured during development in a Debian 13 container with a virtual X server. Real numbers, but no GPU, sound, network or real hardware. They compare options; they do not predict idle RAM on a PC. |
-| **Not yet measured** | Needs a boot on real hardware or VirtualBox. See [MEASUREMENT.md](MEASUREMENT.md). |
+| **Measured (VM)** | Measured by booting the built ISO in QEMU/KVM (2 vCPUs, standard VGA without 3D). Real boots of the real image, but virtual hardware. See [MEASUREMENT.md](MEASUREMENT.md). |
+| **Not yet measured** | Needs real hardware. |
 
-No idle-RAM or FPS figure for a booted Vortex system has been measured yet.
+Idle RAM of the built ISO has been measured in VMs (2, 4 and 8 GB, three
+boots each). No real-hardware idle RAM or game FPS has been measured.
 
 ## Idle RAM targets per profile (targets)
 
@@ -72,24 +74,29 @@ Trade-offs, accepted for v0.2:
   and `wpctl`. Lid close and power button are handled by systemd-logind.
 - No screen locker (as in v0.1, which had autologin and no lock either).
 
-## What runs at idle (expected; confirm with MEASUREMENT.md)
+## What runs at idle (measured in the VM)
 
-| Layer | Process | Why it stays |
-|---|---|---|
-| System | systemd, journald, udevd, logind, dbus-daemon | core OS |
-| System | NetworkManager | networking; Wi-Fi supplicant starts only when a Wi-Fi device appears |
-| System | earlyoom | OOM protection; checks memory several times a second, small footprint |
-| System | systemd-timesyncd | correct clock; old PCs often have dead CMOS batteries and HTTPS fails with a wrong date |
-| System | lightdm, Xorg | display |
-| System | bluetoothd | only if a Bluetooth adapter exists (`ConditionPathIsDirectory=/sys/class/bluetooth`) |
-| User | systemd --user, dbus-daemon (session) | session services |
-| User | icewm-session, icewm | desktop |
-| User | nm-applet | network icon; **not started on Ultra Lite** (Menu → Settings → Network icon) |
-| User | Vortex Play | can be closed while a game runs |
+Process list read inside the guest after the idle reading (resident memory;
+PSS where the live user may read it). Identical at 2, 4 and 8 GB.
 
-Everything else starts on demand: PipeWire and WirePlumber (when sound is
-first used), polkitd, upower, wpa_supplicant, gamemoded, blueman, the
-Firefox, VLC and settings tools. The full audit is in [SERVICES.md](SERVICES.md).
+| Layer | Process | Memory | Why it stays |
+|---|---|---|---|
+| System | Xorg | 95–97 MiB RSS | display; in the VM it renders with llvmpipe (software), which inflates it |
+| System | NetworkManager | 18–19 MiB RSS | networking; wpa_supplicant starts only with a Wi-Fi device |
+| System | systemd, journald, udevd, logind, dbus-daemon | 4–13 MiB RSS each | core OS |
+| System | lightdm (2 processes) | 7–8 MiB RSS each | display manager |
+| System | systemd-timesyncd | 7–8 MiB RSS | correct clock; old PCs often have flat CMOS batteries and HTTPS fails with a wrong date |
+| System | earlyoom | 1 MiB RSS | OOM protection |
+| System | agetty on tty1 | <1 MiB | text-console login prompt (no automatic login) |
+| User | systemd --user, dbus-daemon (session) | 12 + 4 MiB RSS | session services |
+| User | icewm + icewm-session | 6 MiB PSS + 3 MiB RSS | desktop |
+| User | Vortex Play | 21–22 MiB PSS | closes itself when a game starts on low profiles |
+| User | nm-applet | 61 MiB PSS when running | **only Mid, High and Laptop** start it at login; others use "Wi-Fi & network" in Vortex Play or the menu |
+
+Not running at idle (measured): PipeWire and WirePlumber (start on first
+sound, about 19 MiB PSS together), polkitd (it was started by nm-applet
+before nm-applet became on-demand), udisks2, upower, gvfs, gamemoded,
+blueman. The full audit is in [SERVICES.md](SERVICES.md).
 
 ## Gaming Mode (automatic, reversible)
 
@@ -123,11 +130,12 @@ IO weight is not changed: the Debian 13 user manager is delegated the
 | Layer | Setting | File |
 |---|---|---|
 | zram | `min(ram, 8192)` MiB, zstd, priority 100 | `zram-generator.conf` |
-| Swap tuning | swappiness 180, page-cluster 0, watermark_scale_factor 125, watermark_boost_factor 0 | `90-vortex-zram.conf` |
+| Swap tuning | swappiness 180, page-cluster 0, watermark_boost_factor 0; watermark_scale_factor left at the kernel default (see below) | `90-vortex-zram.conf` |
+| Ultra Lite only | transparent huge pages `never`, `min_free_kbytes` 8192 (under 2.5 GiB) | `vortex-ultralite-memory.service` |
 | MGLRU | enabled, `min_ttl_ms=1000` (stops thrashing) | `vortex-mglru.conf` |
 | zswap | off (`zswap.enabled=0`), it would compress twice | `build.sh` |
 | Reclaim order | `vortex.slice` and `vortex-game.slice` `MemoryLow=65%`; user.slice, user-UID.slice, user@UID.service `MemoryLow=75%` | `vortex.slice`, `vortex-game.slice`, three `50-vortex.conf` drop-ins |
-| OOM order | background apps `oom_score_adj 900` via `choom`; games keep the user-service default 200 | `vortex.py`, `menu` |
+| OOM order | background apps `oom_score_adj 900` via `choom`; games keep the user-service default 200. Measured: VLC and PCManFM keep 900, but Firefox's main process resets itself to 0 (its content processes use 133); earlyoom's `--prefer` still picks it before games | `vortex.py`, `menu` |
 | OOM daemon | earlyoom, prefers Firefox content processes and VLC, avoids desktop, audio, OBS, games | `earlyoom` |
 | Journal | in RAM, capped at 16 MiB | journald `50-vortex.conf` |
 
@@ -141,6 +149,22 @@ cgroups owned by a normal user, which is every game.
 
 zram size per profile is reported, not set: zram-generator reads its config
 before any Vortex code runs, so the formula does the scaling.
+
+### Two settings changed after measuring
+
+- **`vm.watermark_scale_factor`**: the first build used 125, a common zram
+  recommendation. In the VM it kept about 1.25% of RAM per watermark step
+  free, so `MemAvailable` fell by about 3.75% of RAM (idle RAM 372 / 536 /
+  727 MiB at 2 / 4 / 8 GB, growing with RAM while the processes stayed the
+  same). Part of that reserve stays free under load too. Its benefit (fewer
+  reclaim stalls) is unmeasured, so the kernel default (10) is used.
+- **Transparent huge pages on Ultra Lite**: Debian enables THP "always", and
+  khugepaged then raises `min_free_kbytes` (44 MiB at 2 GB, 66 MiB at 4 GB+).
+  One 2 GB boot with `transparent_hugepage=never` measured 175 MiB idle
+  against 316 MiB with THP. On PCs under 2.5 GiB, memory limits games more
+  than TLB efficiency, so `vortex-ultralite-memory.service` turns THP off
+  there. Larger PCs keep Debian's default because THP can help game
+  performance; that trade-off needs a real-hardware FPS benchmark.
 
 ## Hardware detection and cache
 
@@ -161,8 +185,8 @@ are cached at `~/.cache/vortex/hardware-v1.json`:
 
 ## Vortex Play memory
 
-**Measured (Docker/Xvfb):** the launcher window uses about 36 MiB resident
-(VmRSS, Python 3.13 + Tk, including the smoke-test harness).
+**Measured:** about 36 MiB resident under Xvfb (including the smoke-test
+harness) and 21–22 MiB PSS in the booted VM.
 
 - "Close Vortex Play while a game runs" frees all of it. It defaults to on for
   Ultra Lite, Legacy and Low. Closing is safe because the game and the
@@ -170,6 +194,11 @@ are cached at `~/.cache/vortex/hardware-v1.json`:
 - Hardware detection is cached, so reopening it does not re-probe Vulkan.
 - The meter refreshes every 10 s only while the window is visible.
 - `tkinter`, `zipfile` and the detection module load only when needed.
+- Before a game starts, it waits up to 6 s until PipeWire has an output.
+  PipeWire starts on demand and its first output appeared 1.5–3.5 s later in
+  the VM; a game opening audio earlier could end up silent.
+- "Wi-Fi & network" starts the network icon on demand on profiles that do not
+  start it at login.
 
 ## Firefox (largest RAM user)
 
@@ -231,3 +260,12 @@ safe-graphics boot entry.
    alone needs more than the RAM and zram available can still be stopped.
 6. The live boot menu label for safe graphics is live-build's fixed
    "fail-safe mode" text.
+7. Neither boot menu (ISOLINUX for BIOS, GRUB for UEFI) has a timeout: the PC
+   waits at the menu until Enter is pressed (live-build defaults).
+8. Most of the remaining idle RAM is kernel accounting that scales with RAM
+   (reserves and watermarks), not processes: anonymous memory was 79 MiB at
+   every RAM size in the VM.
+
+## 0.3 game guide
+
+The launcher opens the local games.html in Firefox on demand. It includes English, Sinhala and Tamil instructions.

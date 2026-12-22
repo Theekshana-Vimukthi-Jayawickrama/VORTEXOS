@@ -22,6 +22,23 @@ def check(root):
     buttons = {w.cget("text"): w for w in children(root) if isinstance(w, tk.Button)}
     boxes = {w.cget("text") for w in children(root) if isinstance(w, tk.Checkbutton)}
     assert "Close Vortex Play while a game runs (frees memory)" in boxes
+    assert "Wi-Fi & network" in buttons
+    for name in ("Neverball", "Neverputt", "Chromium B.S.U.", "OpenTTD",
+                 "GOG · Minigalaxy", "Wine · 32/64-bit EXE…", "Restore saves"):
+        assert name in buttons, name
+    print("Window:", root.winfo_width(), root.winfo_height())
+    with patch("tkinter.filedialog.askopenfilename", return_value=""), patch("vortex.start") as launch:
+        buttons["Wine · 32/64-bit EXE…"].invoke()
+        launch.assert_not_called()
+    top_menu = root.nametowidget(root.cget("menu"))
+    chooser = root.nametowidget(top_menu.entrycget("Language", "menu"))
+    for lang in (1, 2, 0):
+        chooser.invoke(lang)
+        root.update()
+        assert buttons["System check"].cget("text") == vortex.translated("System check", lang)
+    with patch("vortex.subprocess.Popen") as launch:
+        buttons["Driver Manager"].invoke()
+        launch.assert_called_once_with(["/usr/local/lib/vortex/vortex_drivers.py"])
     obs = buttons["OBS Studio"]
     assert obs.cget("state") == "disabled"
     buttons["Stream"].invoke()

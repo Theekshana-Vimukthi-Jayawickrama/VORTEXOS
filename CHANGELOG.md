@@ -1,11 +1,47 @@
 # Changelog
 
-## 0.2 "Low-RAM Foundation" (19 Dec 2026, not yet built or booted)
+## 0.3 gaming preview
+
+- Added three offline games, 32-bit and 64-bit Wine with Mesa, optional DXVK
+  setup, Minigalaxy and launch shortcuts for separately installed store clients.
+- Added selectable Wine storage, a local SQLite compatibility log, safe ZIP
+  restore to a new folder, multilingual launcher labels and an offline guide.
+- Test transparent huge pages off on 2.5–9 GiB systems. Use the boot option
+  vortex.keep_thp for the original setting on those machines.
+- Added a separate experimental --installer recipe and VM game probes.
+
+## 0.2 "Low-RAM Foundation" (19 Dec 2026, built and VM-tested)
 
 Goal: leave almost all RAM to the game on 2 GB to 16 GB+ PCs. Idle-RAM
 targets per profile: Ultra Lite 200–250 MB, Legacy 250–300 MB, Low
-300–350 MB, Mid 350–450 MB, High 450–600 MB. These are targets; nothing has
-been measured on a booted system yet.
+300–350 MB, Mid 350–450 MB, High 450–600 MB.
+
+Final ISO SHA-256 `4d80ff5870d474afec3f66e5d3ec34e96a9bf4faee747c4449574de2d08258f1`.
+Measured in QEMU/KVM (mean of 3 boots, 300 s idle): 184.9 MiB at 2 GB,
+423.7 MiB at 4 GB, 473.3 MiB at 8 GB. BIOS and UEFI boot verified. Not
+measured on real hardware; no game FPS measured.
+
+### Found by building and booting the ISO
+- No live user and no autologin: live-config only *recommends* `user-setup`.
+  Added `user-setup`.
+- USB sticks could not be mounted without root. Added `gvfs` (pulls
+  `udisks2`); `udisks2.service` disabled at boot, D-Bus starts it.
+- A `login` + shell ran on tty1 (live-config console autologin). Added
+  `live-config.nottyautologin`.
+- First sound could be lost: PipeWire's output appears 1.3–3.5 s after it is
+  socket-activated. Vortex Play now waits up to 6 s before starting a game.
+- `vm.watermark_scale_factor=125` held back about 3.75% of RAM (idle grew
+  from 372 to 727 MiB between 2 and 8 GB with the same processes). Removed;
+  kernel default used.
+- `nm-applet` measured 61 MiB PSS and kept `polkitd` running. Now started at
+  login only on Mid, High and Laptop; a "Wi-Fi & network" button in Vortex
+  Play starts it on demand.
+- Transparent huge pages cost about 140 MiB of idle RAM at 2 GB. New
+  `vortex-ultralite-memory.service` turns THP off and sets `min_free_kbytes`
+  to 8192 under 2.5 GiB only.
+- `build.sh` accepts `VORTEX_CACHE` to reuse downloaded packages.
+- New `tools/vmtest/` harness: QEMU/KVM boots, idle RAM via virtio-balloon
+  statistics, in-guest functional tests.
 
 ### Desktop
 - Replaced Xfce with IceWM (`icewm-session --nobg --notray`) after a measured
@@ -85,7 +121,7 @@ been measured on a booted system yet.
 - `vortex-measure`: idle RAM readings via a delayed user timer, three-boot
   summaries against targets, MangoHud benchmark statistics.
 - `tools/compare-desktops.sh`: desktop memory comparison under Xvfb.
-- Tests grew from 9 to 74: profile detection and cache safety, slice and
+- Tests grew from 9 to 79: profile detection and cache safety, slice and
   Gaming Mode commands, measurement maths, and static checks of every image
   file (LF line endings, sysctl ranges, earlyoom patterns, policies, IceWM
   commands, build options).

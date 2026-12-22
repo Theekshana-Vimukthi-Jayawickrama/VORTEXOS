@@ -1,0 +1,26 @@
+# Vortex OS v0.2: memory settings for the Ultra Lite profile (under 2.5 GiB).
+#
+# Debian enables transparent huge pages (THP) "always". khugepaged then raises
+# vm.min_free_kbytes for anti-fragmentation (44 MiB on a 2 GB PC) and the
+# kernel keeps watermarks and reserves derived from it. Measured in a 2 GB VM
+# on 19 Dec 2026: idle RAM (MemTotal - MemAvailable) was 316 MiB with THP and
+# 175 MiB with transparent_hugepage=never.
+#
+# On these PCs memory, not TLB efficiency, limits games, so THP is turned off
+# and min_free_kbytes is set to 8 MiB (the kernel's own value for this RAM
+# without THP is about 5.5 MiB). Larger PCs keep the kernel reserve. The effect on game FPS has not been benchmarked.
+#
+# Must match ULTRA_LITE_MAX_GIB in vortex_hw.py. Fixed commands only.
+[Unit]
+Description=Vortex Ultra Lite memory settings
+ConditionMemory=<2560M
+After=systemd-sysctl.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sh -c 'echo never > /sys/kernel/mm/transparent_hugepage/enabled'
+ExecStart=/usr/sbin/sysctl -q vm.min_free_kbytes=8192
+
+[Install]
+WantedBy=multi-user.target

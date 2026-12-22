@@ -81,17 +81,111 @@ not as hardware results.
 
 ## Results
 
-### Idle RAM
+### How the v0.2 numbers were measured
 
-| Date | Build (SHA-256, first 12) | Machine | Profile | Boots | Mean | Min | Max | Target |
+The built ISO was booted in QEMU 10.0 with KVM inside a privileged Debian 13
+Docker container on the development PC (Intel Core i5-10300H host). No host
+disk, bootloader or Windows installation was touched: the ISO is a virtual
+CD and the USB stick a 64 MiB image file. Harness: [`tools/vmtest/`](../tools/vmtest/).
+
+- VM: 2 vCPUs (`-cpu host`), standard VGA (no 3D, so software rendering and
+  "no Vulkan"), virtio network (NAT), Intel HDA sound, xHCI USB with a tablet
+  and a USB stick, virtio-balloon for statistics only (never inflated).
+- Each boot: default boot entry, no input after Enter at the boot menu.
+  Desktop detected from screenshots; exactly 300 s later the guest kernel's
+  `MemTotal` and `MemAvailable` were read through the balloon statistics. No
+  login, terminal or extra process existed in the guest at that moment.
+- Three fresh boots (new VM each time) per RAM size, run one after another.
+- Diagnostics (processes, functional tests) ran only on the third boot,
+  after its idle reading.
+
+MiB = 1,048,576 bytes; MB = 1,000,000 bytes (targets are in MB).
+
+### Idle RAM, final ISO (build 4), measured in VM
+
+SHA-256 `4d80ff5870d474afec3f66e5d3ec34e96a9bf4faee747c4449574de2d08258f1`,
+19 Dec 2026. Profile is what Vortex detected in this VM.
+
+| VM RAM | Firmware | Profile (VM) | Boot 1 | Boot 2 | Boot 3 | Mean | Mean in MB | Target for that profile |
 |---|---|---|---|---|---|---|---|---|
-| — | — | — | — | — | not yet measured | | | |
+| 2 GB | BIOS | Ultra Lite | 182.1 MiB | 184.3 MiB | 188.3 MiB | **184.9 MiB** | 193.9 MB | 200–250 MB: **below** |
+| 4 GB | BIOS | Legacy | 426.4 MiB | 424.6 MiB | 420.0 MiB | **423.7 MiB** | 444.2 MB | 250–300 MB: **above** |
+| 8 GB | BIOS | Legacy | 473.8 MiB | 476.5 MiB | 469.5 MiB | **473.3 MiB** | 496.3 MB | 250–300 MB: **above** |
+| 4 GB | UEFI | Legacy | 419.4 MiB | — | — | 419.4 MiB (1 boot) | 439.8 MB | 250–300 MB: above |
+
+The 4 GB and 8 GB VMs are "Legacy" only because QEMU's display has no
+Vulkan. On real hardware with Vulkan, a 4 GB PC would be Low (target
+300–350 MB, still above) and an 8 GB PC Mid (target 350–450 MB, above by
+about 46 MB).
+
+Boot to desktop: 55–92 s at 2 and 4 GB, 68 s at 8 GB (BIOS); 116 s UEFI.
+
+### What makes up idle RAM (measured, third boot)
+
+Anonymous memory (all process heaps) was 75–79 MiB at every size. The
+process list is the same at 2, 4 and 8 GB:
+
+| Process | Memory |
+|---|---|
+| Xorg (software rendering in the VM) | 93–97 MiB RSS |
+| Vortex Play window | 21–22 MiB PSS |
+| NetworkManager | 18 MiB RSS |
+| systemd (system) / systemd (user) | 13 / 11–12 MiB RSS |
+| icewm | 6 MiB PSS (11 MiB RSS) |
+| udevd, journald, logind, lightdm ×2, timesyncd | 7–10 MiB RSS each |
+| dbus-daemon ×2, earlyoom, agetty | 1–4 MiB RSS each |
+
+The rest is kernel memory and accounting that grows with RAM: free-memory
+reserves and watermarks (subtracted from `MemAvailable`), slab (40–42 MiB)
+and page tables. On 4 GB and 8 GB, transparent huge pages set
+`min_free_kbytes` to 66 MiB, and the reserves derived from it are most of
+the difference to 2 GB, where Vortex turns THP off.
+
+### Optimisation history (measured in VM, mean idle RAM)
+
+| Build | Change | 2 GB | 4 GB | 8 GB |
+|---|---|---|---|---|
+| test ISO (build 1 + user-setup) | first bootable desktop | 371.7 (1 boot) | 536.3 (1 boot) | 726.7 (1 boot) |
+| build 3 | network icon on demand on low profiles, no tty autologin, kernel-default `watermark_scale_factor` | 316.4 | 419.3 | 461.7 |
+| build 4 (final) | THP off and `min_free_kbytes` 8192 under 2.5 GiB | **184.9** | **423.7** | **473.3** |
+
+All values in MiB. Builds 3 and 4 are means of three boots. Build 4 only
+changes PCs under 2.5 GiB; its 4 GB and 8 GB values differ from build 3 by
++4 and +12 MiB, which is boot-to-boot and build-to-build variation.
+
+Single-boot experiment (build 3, 2 GB, `transparent_hugepage=never` typed at
+the boot menu): 174.9 MiB. The safe-graphics entry (`nomodeset`, build 3,
+2 GB) reached the desktop; 293.3 MiB 60 s after it.
+
+### Functional tests, final ISO, measured in VM
+
+All passed at 2, 4 and 8 GB (BIOS) and at 4 GB (UEFI) unless noted.
+
+| Area | Result |
+|---|---|
+| Boot | BIOS (ISOLINUX) and UEFI (GRUB via OVMF) both reach the desktop. Safe-graphics entry boots (build 3). Boot menus wait for Enter (no timeout). |
+| Desktop | Automatic login to IceWM, Vortex Play opens, no failed system or user units. |
+| Settings | swappiness 180, page-cluster 0, MGLRU `0x0007`, `min_ttl_ms` 1000, zswap off, zram = 100% of RAM (zstd), AppArmor on, nftables and earlyoom active, user has no sudo. |
+| Profiles | Ultra Lite at 2 GB, Legacy at 4/8 GB (no Vulkan in VM). Low-memory Firefox policy active under 6 GiB, not at 8 GB. |
+| Network | NetworkManager connected automatically; DNS, HTTPS to the internet and HTTP to the host worked. |
+| Audio | PipeWire inactive at idle; first sound starts it, output ready after 1.3–3.5 s, a 1 s tone played without error, volume-key command worked. PipeWire + WirePlumber: about 19 MiB PSS once started. |
+| USB | Stick detected (`sda`, vfat). As the normal user: mounted with `udisksctl` at `/media/user/VORTEXUSB`, file written and read back, `vortex-measure` CSV saved to it, unmounted (build 3). |
+| Gaming Mode | Neverball started as `vortex-game-neverball.service` in `vortex-game.slice`; background CPU weight 50 → 10 while running → 50 after; `gamemoded` reported active; game OOM score 200. |
+| App launching | Firefox, VLC and PCManFM started in `vortex-background.slice`. VLC and PCManFM had OOM score 900; Firefox's main process 0 (it resets its own score) and its content processes 133. Firefox's first window took about 45 s in the VM (software rendering, cold CD reads). |
+
+Not tested: Wi-Fi, Bluetooth, real GPUs and Vulkan, HDD/SSD speed, laptops
+and batteries, real audio output (the VM's sound card has no speaker), game
+FPS and frame times, OBS recording, controllers, multiple monitors, Secure
+Boot.
 
 ### Gaming
 
 | Date | Build | Machine | Game / scene | Runs | Avg FPS | 1% low | 0.1% low | p99 frame time | CPU | RAM max |
 |---|---|---|---|---|---|---|---|---|---|---|
-| — | — | — | — | — | not yet measured | | | | | |
+| — | — | — | — | — | not measured | | | | | |
+
+FPS was not measured: the VM has no GPU, so frame rates would describe
+software rendering on the host CPU, not Vortex.
 
 ### Development measurements (Docker/Xvfb, not hardware)
 
@@ -99,3 +193,31 @@ not as hardware results.
 |---|---|---|
 | 19 Dec 2026 | Desktop session PSS, mean of 3 runs (ARCHITECTURE.md) | IceWM 8.5 MiB, Fluxbox 9.2 MiB, Openbox + tint2 24.2 MiB, Xfce minimal 149 MiB |
 | 19 Dec 2026 | Vortex Play window, VmRSS | about 36 MiB |
+
+## 0.3 live preview (20 Dec 2026)
+
+The default live build used the existing Debian package cache with x86
+multiarch enabled. The launcher, game guide and memory service were synced
+from the final config before live-build copied includes into the chroot.
+The relevant build log and raw measurements are in Builds/v0.3-preview.
+
+| Boot | MemTotal MiB | MemAvailable MiB | Used MiB | Seconds after desktop |
+|---|---:|---:|---:|---:|
+| BIOS 4 GB | 3921.8 | 3699.3 | 222.5 | 303 |
+| UEFI 8 GB | 7941.8 | 7644.4 | 297.4 | 303 |
+
+One boot per setting with QEMU/KVM and two vCPUs. The 4 GB guest confirmed
+THP was disabled. The previous 0.2 results are three-run means. Firmware,
+packages and the kernel also differ, so this is not an isolated THP experiment.
+
+The 4 GB guest started all four native games in the game slice. OpenTTD
+reported no compatible GPU and disabled hardware acceleration. Wine 10
+initialisation logged OLE/RPC messages but exited successfully. Both x86 and
+x64 command probes passed. After prefix creation only 564 MiB remained on
+the 2 GiB overlay. The 32-bit WineMine window appeared. Stopping the Wine
+unit exceeded the original 25 s test timeout. The revised test asks Wine
+to close its test window first and allows more time for service shutdown.
+
+No commercial game, store account, real GPU or physical installation has
+been tested. Real GPU DXVK and FPS validation remains outstanding.
+The 8 GB BIOS follow-up (games8.json) launched both 64-bit and 32-bit WineMine in the protected game slice. Both exited after a normal close request. This short-idle run is excluded from RAM comparisons.

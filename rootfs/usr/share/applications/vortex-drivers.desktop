@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Vortex Driver Manager
+Type=Application
+Comment=Check hardware and install compatible Debian drivers
+Exec=/usr/local/lib/vortex/vortex_drivers.py
+Icon=preferences-system
+Categories=System;Settings;HardwareSettings;
+Terminal=false

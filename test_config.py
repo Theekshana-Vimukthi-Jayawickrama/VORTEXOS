@@ -42,7 +42,9 @@ class Memory(unittest.TestCase):
                       if line and not line.startswith("#"))
         self.assertTrue(150 <= int(values["vm.swappiness"]) <= 200)
         self.assertEqual(values["vm.page-cluster"], "0")
-        self.assertTrue(10 < int(values["vm.watermark_scale_factor"]) <= 1000)
+        # Measured: 125 reserved ~3.75% of RAM at idle; kernel default kept.
+        self.assertNotIn("vm.watermark_scale_factor", values)
+        self.assertEqual(values["vm.watermark_boost_factor"], "0")
 
     def test_mglru(self):
         self.assertIn("w- /sys/kernel/mm/lru_gen/enabled - - - - y",
@@ -73,6 +75,13 @@ class Memory(unittest.TestCase):
     def test_lowram_threshold_matches_profiles(self):
         unit = text("rootfs/usr/lib/systemd/system/vortex-firefox-lowram.service")
         self.assertIn(f"ConditionMemory=<{vortex_hw.LOW_MAX_GIB}G", unit)
+
+    def test_ultralite_memory_unit(self):
+        unit = text("rootfs/usr/lib/systemd/system/vortex-ultralite-memory.service")
+        self.assertIn(f"ConditionMemory=<{int(vortex_hw.ULTRA_LITE_MAX_GIB * 1024)}M", unit)
+        self.assertIn("echo never > /sys/kernel/mm/transparent_hugepage/enabled", unit)
+        self.assertIn("vm.min_free_kbytes=8192", unit)
+        self.assertIn("vortex-ultralite-memory.service", text("build.sh"))
 
     def test_journal_is_capped(self):
         conf = text("rootfs/usr/lib/systemd/journald.conf.d/50-vortex.conf")
@@ -150,7 +159,7 @@ class Build(unittest.TestCase):
         build = text("build.sh")
         for option in ("--distribution trixie", "--architectures amd64", "--apt-recommends false",
                        '--debootstrap-options "--variant=minbase"', '--backports "$backports"',
-                       "nomodeset", "zswap.enabled=0", "--iso-volume VORTEX_02"):
+                       "nomodeset", "zswap.enabled=0", "--iso-volume VORTEX_04"):
             self.assertIn(option, build)
         self.assertIn(f"version={vortex.VERSION}\n", build)
 

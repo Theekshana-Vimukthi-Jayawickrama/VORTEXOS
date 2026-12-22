@@ -1,0 +1,18 @@
+[Unit]
+Description=Vortex offline driver matching
+After=systemd-udev-trigger.service systemd-modules-load.service
+Before=display-manager.service
+ConditionKernelCommandLine=!nomodeset
+ConditionKernelCommandLine=!vortex.no_drivers
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/vortex/vortex-probe
+TimeoutStartSec=25
+ProtectHome=true
+ProtectSystem=strict
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

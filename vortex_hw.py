@@ -16,6 +16,10 @@ from pathlib import Path
 CACHE_VERSION = 1
 PROFILES = ("Ultra Lite", "Legacy", "Low", "Mid", "High", "Laptop")
 
+# network_icon: nm-applet measured 61 MiB PSS in a VM (19 Dec 2026), so the
+# three low-memory profiles start it only on demand ("Wi-Fi & network" in
+# Vortex Play, or the Settings menu). NetworkManager still connects
+# automatically to wired and saved Wi-Fi networks without it.
 # Profile boundaries in GiB of MemTotal. MemTotal is a little below the
 # installed RAM (the kernel and integrated graphics take a share), so a
 # "4 GB" PC reports about 3.6-3.8 GiB.
@@ -37,13 +41,13 @@ SETTINGS = {
     "Legacy": {
         "idle_target": "250–300 MB",
         "era": "native Linux games and older games up to around 2008",
-        "mangohud": False, "close_launcher": True, "network_icon": True,
+        "mangohud": False, "close_launcher": True, "network_icon": False,
         "games": ["Neverball (installed)", "SuperTux", "OpenTTD", "OpenArena"],
     },
     "Low": {
         "idle_target": "300–350 MB",
         "era": "games up to around 2012–2015",
-        "mangohud": False, "close_launcher": True, "network_icon": True,
+        "mangohud": False, "close_launcher": True, "network_icon": False,
         "games": ["Neverball (installed)", "SuperTuxKart", "Xonotic (low settings)", "OpenTTD"],
     },
     "Mid": {

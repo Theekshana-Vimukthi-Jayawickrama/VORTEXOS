@@ -1,6 +1,7 @@
 # Vortex OS v0.2 start menu. Apps other than Vortex Play run in the
 # lower-priority background slice with a high oom_score_adj (see docs).
 prog "Vortex Play" applications-games /usr/local/bin/vortex
+prog "Driver Manager" preferences-system /usr/local/lib/vortex/vortex_drivers.py
 prog "Web browser" web-browser /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/firefox-esr
 prog "Files" system-file-manager /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/pcmanfm
 prog "Music and video" vlc /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/vlc

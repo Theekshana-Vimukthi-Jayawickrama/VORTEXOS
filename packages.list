@@ -1,4 +1,4 @@
-# Vortex OS v0.2 package list (Debian 13 trixie, installed without
+# Vortex OS v0.4 package list (Debian 13 trixie, installed without
 # Recommends on a minbase system). One package per line; "#" starts a comment.
 # Every entry is either needed at boot or only runs when used.
 # See docs/SERVICES.md for what each one leaves running.
@@ -8,11 +8,17 @@ linux-image-amd64
 live-boot
 live-config
 live-config-systemd
+# live-config only recommends user-setup, but without it no live user is
+# created and LightDM shows a login screen instead of logging in (found in
+# the first VM boot test, 19 Dec 2026).
+user-setup
 systemd-sysv
 libpam-systemd
 dbus-user-session
 systemd-timesyncd
 polkitd
+pkexec
+pci.ids
 # Small GTK polkit agent. nm-applet needs *an* agent; without this line apt
 # picks ukui-polkit, which pulls in Qt5 and OpenCV (70 extra packages,
 # measured with apt-get -s on 19 Dec 2026). Not started at login.
@@ -53,6 +59,9 @@ brightnessctl
 
 # On-demand desktop tools (no background processes)
 pcmanfm
+# Lets the file manager mount USB sticks without root (gvfs + udisks2, both
+# D-Bus activated). Without it a user cannot save to USB (VM test, 19 Dec 2026).
+gvfs
 pavucontrol
 arandr
 xterm
@@ -62,6 +71,34 @@ gamemode
 mangohud
 steam-devices
 neverball
+neverputt
+chromium-bsu
+openttd
+openttd-opengfx
+openttd-opensfx
+wine
+wine64
+fonts-wine
+wine32:i386
+wine64-preloader
+wine32-preloader:i386
+libgl1:i386
+libgl1-mesa-dri:i386
+libvulkan1:i386
+mesa-vulkan-drivers:i386
+libvkd3d1
+libvkd3d1:i386
+libasound2-plugins
+libasound2-plugins:i386
+libpulse0:i386
+libgl1
+libvulkan1
+dxvk
+dxvk-wine64
+dxvk-wine32:i386
+minigalaxy
+fonts-lklug-sinhala
+fonts-lohit-taml
 
 # Apps
 firefox-esr

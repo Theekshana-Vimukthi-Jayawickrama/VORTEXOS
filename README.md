@@ -1,24 +1,91 @@
-# Vortex OS 0.2 · Low-RAM Foundation (Debian 13 live prototype)
+# Vortex OS 0.3 · Gaming preview
 
-This source kit builds an amd64 live ISO from Debian 13 (trixie). Its goal is
-to leave almost all RAM to the game, on PCs from 2 GB legacy machines to
-16 GB+ systems. It contains the two-mode Vortex Play launcher, a native game
-(Neverball), Firefox ESR, VLC and OBS. The image has no disk installer. Keep
-personal files off the test system. Local changes disappear after reboot.
+Debian 13 amd64 with IceWM. The default ISO is a temporary live session.
+Back up saves to a different drive before restarting. The existing 0.2
+ISO is unchanged and includes only Neverball.
+
+## Preview verification
+
+The 1,890,271,232-byte live image has SHA-256
+`be6935dab1a7df11d872af1612007ea1cbb7b1da70c1a07b0cf995e2bb6005c0`.
+QEMU/KVM reached the desktop in BIOS and UEFI modes. After 303 seconds at
+idle the 4 GB BIOS guest used 222.5 MiB and the 8 GB UEFI guest used
+297.4 MiB. Each is one run. These figures are not FPS results.
+
+## Play
+
+- **Offline** — pick Neverball, Neverputt, Chromium B.S.U. or OpenTTD.
+  Non-Stream requests GameMode for native games. Stream enables OBS.
+- **Windows** — choose Wine, then a trusted x86 or x64 game EXE or setup
+  program. Keep the game's directory intact. Wine is not a sandbox.
+  Software can access personal files and mounted drives. Do not run unknown files.
+  Test Wine without a download using Game tools → Test Wine and one of the
+  packaged 32-bit or 64-bit Winemine executables.
+- **Storage** — the first Wine start creates a large prefix. On a low-RAM PC
+  select Game tools → Choose Wine storage on a trusted Linux drive with enough
+  room for the prefix and game. Select that same parent folder after every boot.
+  FAT and exFAT lack the necessary Unix permissions and symlinks. Find installed
+  programs with Open Wine C: drive, then select the EXE in Vortex Play.
+- **Graphics** — try Wine's default renderer first. If the GPU and driver
+  support Vulkan, try Game tools → Install DXVK for Direct3D 8–11. Uninstall
+  DXVK in the same menu to undo it. Changes affect all games in that prefix.
+  A Vulkan detection result does not guarantee the required features.
+- **Libraries** — Minigalaxy handles GOG sign-in and downloads on demand.
+  The Stores menu detects standard system installations of Steam and Heroic.
+  The ISO does not ship Steam, Proton, Heroic or any purchased games.
+- **Compatibility** — Game tools → My compatibility log keeps local test
+  results in vortex-games.sqlite3 in a folder you choose. Use a trusted USB
+  drive to keep them. No compatibility data is uploaded. It starts empty.
+  Release year alone does not predict whether a game runs. DRM, anti-cheat,
+  launchers, CPU instructions, graphics features and available RAM all matter.
+- **Saves** — close the game, export the save folder to a new ZIP on USB.
+  Restore saves extracts into a new Restored saves folder without overwriting
+  existing files. Copy the files into the game's save location. Restore accepts
+  up to 10,000 entries and 512 MiB uncompressed.
+- **Languages** — Language switches main launcher controls. Some menus, dialogs
+  and system reports remain in English. Game guide opens offline instructions
+  in English, Sinhala and Tamil.
+
+## Build options
+
+The default command below produces a live-only image. The experimental
+`sudo sh build.sh --installer` option selects Debian's live installer and
+writes a separate `Vortex-0.3-installer-amd64.iso` and `SHA256SUMS.installer`.
+Only config generation has been checked. Test with a blank virtual disk
+before considering physical installation. The live defaults disable scheduled
+updates. Installed-system security updates and recovery still need validation.
+
+## Previous milestone · 0.2
 
 The v0.1 source is kept unchanged as the first git commit and in
 `E:\VortexOS`. See [CHANGELOG.md](CHANGELOG.md) for everything that changed.
 
-## Targets versus measurements
+## 0.2 targets versus measurements
 
-No idle-RAM or FPS figure for a booted Vortex system has been measured yet.
-Every number below is labelled:
+The ISO has been built and booted in virtual machines (QEMU/KVM, BIOS and
+UEFI) and its idle RAM measured at 2, 4 and 8 GB, three boots each. No
+real-hardware idle RAM and no game FPS have been measured. Every number is
+labelled:
 
 - **Target**: an engineering goal, not a result.
 - **Measured (Docker/Xvfb)**: measured during development in a Debian 13
   container with a virtual display. Real, but without GPU, sound or hardware.
-- **To be measured**: needs a real PC or VirtualBox, using
+- **Measured (VM)**: the built ISO booted in QEMU/KVM with virtual hardware.
+- **To be measured**: needs a real PC, using
   [docs/MEASUREMENT.md](docs/MEASUREMENT.md).
+
+### Measured idle RAM (final ISO, VM, mean of 3 boots)
+
+`MemTotal - MemAvailable`, 300 s after the desktop appeared, no input.
+
+| VM RAM | Profile detected in the VM | Idle RAM | Target |
+|---|---|---|---|
+| 2 GB | Ultra Lite | **184.9 MiB (194 MB)** | 200–250 MB: below |
+| 4 GB | Legacy (VM has no Vulkan) | **423.7 MiB (444 MB)** | 250–300 MB: above |
+| 8 GB | Legacy (VM has no Vulkan) | **473.3 MiB (496 MB)** | 250–300 MB: above |
+
+UEFI at 4 GB: 419.4 MiB (1 boot). Details, the process breakdown and every
+functional test: [docs/MEASUREMENT.md](docs/MEASUREMENT.md).
 
 | Profile | Idle RAM target | Picked when |
 |---|---|---|
@@ -40,8 +107,10 @@ Stream.
   tools open from the menu only when needed. Details and trade-offs:
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **RAM tuning:** zram sized to about 100% of RAM (capped at 8 GiB, zstd);
-  `vm.swappiness=180`, `vm.page-cluster=0`, `vm.watermark_scale_factor=125`;
+  `vm.swappiness=180`, `vm.page-cluster=0`, `vm.watermark_boost_factor=0`;
   MGLRU on; zswap off; the journal kept in RAM and capped at 16 MiB.
+  (`vm.watermark_scale_factor=125` was tried and removed: measured, it held
+  back about 3.75% of RAM.)
 - **Game protection:** games run in `vortex-game.slice` (`MemoryLow=65%`,
   double CPU share); browser, VLC and tools run in `vortex-background.slice`
   with `oom_score_adj` 900; earlyoom picks background apps first.
@@ -51,10 +120,14 @@ Stream.
 - **Vortex Play:** shows your hardware profile in System check, can close
   itself while a game runs (it uses about 36 MiB, measured under Xvfb), and
   caches hardware detection safely.
-- **On-demand services:** PipeWire starts on first sound; the network icon
-  is skipped on Ultra Lite; Bluetooth runs only with an adapter; boot-time
-  helpers that D-Bus can start later are disabled. Full audit:
-  [docs/SERVICES.md](docs/SERVICES.md).
+- **On-demand services:** PipeWire starts on first sound (Vortex Play waits
+  for it before starting a game); the network icon starts at login only on
+  Mid, High and Laptop ("Wi-Fi & network" in Vortex Play starts it
+  elsewhere); Bluetooth runs only with an adapter; USB mounting (udisks2) and
+  boot-time helpers start through D-Bus when needed; no automatic shell login
+  on the text consoles. Full audit: [docs/SERVICES.md](docs/SERVICES.md).
+- **Ultra Lite (under 2.5 GiB):** transparent huge pages off and a smaller
+  kernel free-memory reserve. Measured: 316 → 185 MiB idle at 2 GB.
 - **Firefox:** tab unloading, no telemetry or sponsored content, fewer
   processes under 6 GiB. Safe Browsing and site isolation stay on.
 - **Offline-first:** no update timers, no connectivity checks, no metadata
@@ -86,16 +159,17 @@ and copy the kit to the Linux filesystem. Building on `/mnt/e` is slow and
 loses Linux permissions.
 
 ```sh
+sudo dpkg --add-architecture i386
 sudo apt-get update
 sudo apt-get install -y live-build debootstrap squashfs-tools xorriso isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools dosfstools python3 python3-tk
 cp -r "/mnt/e/OS Development/VortexOS" ~/VortexOS
 cd ~/VortexOS
-python3 -B -m unittest test_vortex test_vortex_hw test_vortex_measure test_config
+python3 -B -m unittest discover
 sh build.sh --check
 sudo sh build.sh --configure-only
 sudo sh build.sh
 sha256sum -c SHA256SUMS
-cp Vortex-0.2-amd64.iso SHA256SUMS /mnt/e/
+cp Vortex-0.3-amd64.iso SHA256SUMS /mnt/e/
 ```
 
 `sh build.sh --check` needs the `non-free-firmware` component in the WSL
@@ -108,13 +182,17 @@ For very new hardware, build with `sudo sh build.sh --backports` instead.
 Same commands as above, without the `/mnt/e` copy steps. Revert the VM after
 copying out the ISO.
 
-The build writes `Vortex-0.2-amd64.iso` and `SHA256SUMS` next to `build.sh`.
+The build writes `Vortex-0.3-amd64.iso` and `SHA256SUMS` next to `build.sh`.
 Each run uses a fresh directory in `/var/tmp`. The checksum detects
 accidental changes; it is not a publisher signature.
 
-### What was validated without building
+### How v0.2 was built and tested
 
-On 19 Dec 2026, in Debian 13 Docker containers:
+The final ISO was built on 19 Dec 2026 with `build.sh` in a privileged
+Debian 13 Docker container (isolated; no host disk or bootloader touched),
+then booted in QEMU/KVM inside the same container with the harness in
+[`tools/vmtest/`](tools/vmtest/). Booting it found and fixed four problems
+(see CHANGELOG). The checks below were done before the first build:
 
 - `sh build.sh --check` passed (all packages resolve).
 - `sh build.sh --configure-only` and `--backports --configure-only` produced
@@ -128,7 +206,11 @@ On 19 Dec 2026, in Debian 13 Docker containers:
   `oom_score_adj` 900; a timed `vortex-measure` reading ran from a user timer.
 - All unit tests and the Xvfb UI smoke test passed.
 
-The ISO itself has not been built or booted.
+The final ISO (`Vortex-0.2-amd64.iso`, 1,289,322,496 bytes) has SHA-256
+`4d80ff5870d474afec3f66e5d3ec34e96a9bf4faee747c4449574de2d08258f1`.
+
+To speed up rebuilds, set `VORTEX_CACHE` to a directory that keeps the
+downloaded packages: `sudo VORTEX_CACHE=/var/cache/vortex sh build.sh`.
 
 ## Test in VirtualBox
 
@@ -139,7 +221,8 @@ The ISO itself has not been built or booted.
 2. Boot **Live system**. The Vortex desktop (IceWM) should open with Vortex
    Play, without administrator rights. Also try the **fail-safe mode** entry
    (safe graphics, `nomodeset`) once.
-3. In **Menu → Terminal (advanced)** check:
+3. The boot menu waits for Enter (it has no timeout).
+   In **Menu → Terminal (advanced)** check:
    `id` (no sudo or disk group), `systemctl --failed`,
    `systemctl is-active nftables earlyoom`,
    `cat /sys/kernel/mm/lru_gen/enabled` (should be `0x0007`),
@@ -159,7 +242,7 @@ The ISO itself has not been built or booted.
    Wi-Fi/network icon and input.
 8. Measure idle RAM as below.
 
-## Measure RAM (results are "to be measured")
+## Measure RAM on your own PC (real-hardware results are "to be measured")
 
 Full protocol: [docs/MEASUREMENT.md](docs/MEASUREMENT.md). In short, on
 **three fresh boots** under identical conditions:
@@ -187,7 +270,7 @@ figure as measured on a named machine, never as a general result.
 ## Tests
 
 ```sh
-python3 -B -m unittest test_vortex test_vortex_hw test_vortex_measure test_config
+python3 -B -m unittest discover
 xvfb-run -a python3 -B smoke.py
 ```
 

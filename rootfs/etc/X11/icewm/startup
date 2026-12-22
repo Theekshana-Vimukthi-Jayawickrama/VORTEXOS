@@ -4,4 +4,8 @@
 /usr/bin/xsetroot -solid '#101622'
 # Vortex Play starts the network icon only on profiles that keep it, then
 # opens the launcher. The launcher can be closed while a game runs.
+# Installed sessions need an authentication agent for privileged APT actions.
+if ! grep -qw 'boot=live' /proc/cmdline; then
+    /usr/bin/lxpolkit &
+fi
 /usr/local/bin/vortex --session &

@@ -143,6 +143,44 @@ class Slices(unittest.TestCase):
             vortex.session_start({"network_icon": True}, started.append)
         self.assertEqual(started, [["/usr/bin/nm-applet"]])
 
+    def test_audio_ready_waits_then_succeeds(self):
+        import subprocess
+        codes = iter([1, 1, 0])
+        calls = []
+        def runner(args, **kw):
+            calls.append(args)
+            self.assertNotIn("shell", kw)
+            return subprocess.CompletedProcess(args, next(codes))
+        now = [0.0]
+        with patch("vortex.os.access", return_value=True):
+            ok = vortex.audio_ready(6, runner, lambda: now[0], lambda s: now.__setitem__(0, now[0] + s))
+        self.assertTrue(ok)
+        self.assertEqual(calls[0], ["/usr/bin/wpctl", "inspect", "@DEFAULT_AUDIO_SINK@"])
+        self.assertEqual(len(calls), 3)
+
+    def test_audio_ready_gives_up(self):
+        import subprocess
+        now = [0.0]
+        runner = lambda args, **kw: subprocess.CompletedProcess(args, 1)
+        with patch("vortex.os.access", return_value=True):
+            self.assertFalse(vortex.audio_ready(2, runner, lambda: now[0],
+                                                lambda s: now.__setitem__(0, now[0] + s)))
+        self.assertLessEqual(now[0], 2.4)
+        with patch("vortex.os.access", return_value=False):
+            self.assertFalse(vortex.audio_ready())
+
+    def test_network_icon_on_demand(self):
+        started = []
+        with patch("vortex.os.access", return_value=True):
+            self.assertTrue(vortex.network_icon(started.append, lambda comm: False))
+            self.assertFalse(vortex.network_icon(started.append, lambda comm: True))
+        self.assertEqual(started, [["/usr/bin/nm-applet"]])
+
+    def test_low_profiles_skip_network_icon(self):
+        for name in ("Ultra Lite", "Legacy", "Low"):
+            self.assertFalse(vortex.profile_settings({"profile": name})["network_icon"])
+        self.assertTrue(vortex.profile_settings({"profile": "Mid"})["network_icon"])
+
     def test_settings_fallback(self):
         settings = vortex.profile_settings(None)
         self.assertIn("close_launcher", settings)

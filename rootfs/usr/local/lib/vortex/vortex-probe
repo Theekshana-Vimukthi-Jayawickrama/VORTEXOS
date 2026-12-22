@@ -1,0 +1,5 @@
+#!/bin/sh
+# Fixed entry point. Never forward pkexec arguments to the privileged Python process.
+set -eu
+test "$#" = 0
+exec /usr/bin/python3 -I /usr/local/lib/vortex/vortex_drivers.py --activate

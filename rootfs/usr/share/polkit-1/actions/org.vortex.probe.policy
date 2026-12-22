@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policyconfig>
+  <action id="org.vortex.probe">
+    <description>Load matching local Vortex drivers</description>
+    <message>Activate matched local hardware modules</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/vortex/vortex-probe</annotate>
+  </action>
+</policyconfig>

@@ -23,4 +23,4 @@
 # systemd does not apply shell quoting to this value, so the patterns use "."
 # instead of spaces and contain no quotes. Process names are cut to 15
 # characters by the kernel ("Isolated Web Co").
-EARLYOOM_ARGS="-m 6,3 -s 10,5 -r 0 --prefer ^(Isolated.Web.Co|Web.Content|WebExtensions|firefox-esr|vlc|pcmanfm|arandr|pavucontrol|blueman-manage)$ --avoid ^(systemd|systemd-.*|Xorg|lightdm|icewm|icewm-session|dbus-daemon|NetworkManager|wpa_supplicant|pipewire|pipewire-pulse|wireplumber|earlyoom|obs|neverball|gamemoded|wine.*|.*-preloader)$"
+EARLYOOM_ARGS="-m 6,3 -s 10,5 -r 0 --prefer ^(Isolated.Web.Co|Web.Content|WebExtensions|firefox-esr|vlc|pcmanfm|arandr|pavucontrol|blueman-manage)$ --avoid ^(systemd|systemd-.*|Xorg|lightdm|icewm|icewm-session|dbus-daemon|NetworkManager|wpa_supplicant|pipewire|pipewire-pulse|wireplumber|earlyoom|obs|neverball|neverputt|openttd|chromium-bsu|gamemoded|wine.*|.*-preloader)$"

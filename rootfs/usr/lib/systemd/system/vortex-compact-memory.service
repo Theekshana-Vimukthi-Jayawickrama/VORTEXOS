@@ -1,0 +1,16 @@
+# Prefer ordinary pages without changing kernel watermarks.
+[Unit]
+Description=Vortex compact memory for 4 and 8 GB PCs
+ConditionMemory=>=2560M
+ConditionMemory=<9G
+ConditionPathExists=/sys/kernel/mm/transparent_hugepage/enabled
+ConditionKernelCommandLine=!vortex.keep_thp
+After=systemd-sysctl.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sh -c 'echo never > /sys/kernel/mm/transparent_hugepage/enabled'
+
+[Install]
+WantedBy=multi-user.target
