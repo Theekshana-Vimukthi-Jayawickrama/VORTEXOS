@@ -1,4 +1,4 @@
-# Vortex OS v0.2: protected slice for games (and OBS in Stream mode)
+# Vortex OS v0.2: protected slice for games (and OBS in GAME STREAMING mode)
 # launched from Vortex Play.
 #
 # MemoryLow=65%: under memory pressure the kernel reclaims (compresses into

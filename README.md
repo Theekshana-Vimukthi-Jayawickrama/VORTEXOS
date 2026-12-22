@@ -15,7 +15,7 @@ idle the 4 GB BIOS guest used 222.5 MiB and the 8 GB UEFI guest used
 ## Play
 
 - **Offline** — pick Neverball, Neverputt, Chromium B.S.U. or OpenTTD.
-  Non-Stream requests GameMode for native games. Stream enables OBS.
+  GAMING requests GameMode for native games. GAME STREAMING enables OBS.
 - **Windows** — choose Wine, then a trusted x86 or x64 game EXE or setup
   program. Keep the game's directory intact. Wine is not a sandbox.
   Software can access personal files and mounted drives. Do not run unknown files.
@@ -45,6 +45,18 @@ idle the 4 GB BIOS guest used 222.5 MiB and the 8 GB UEFI guest used
 - **Languages** — Language switches main launcher controls. Some menus, dialogs
   and system reports remain in English. Game guide opens offline instructions
   in English, Sinhala and Tamil.
+
+## Vortex Glass UI
+
+The launcher uses Vortex Glass: dark blue glass-style panels and rounded
+buttons with thin silver-blue borders, a soft top-edge highlight and a mint
+illuminated border on the active mode (GAMING or GAME STREAMING). It is
+static fake glass, drawn once in code (`vortex_ui.py`): no live blur, no
+compositor, no animations, no redraw timers and no image assets, so it
+costs no background CPU and adds no processes on low-end PCs. If Canvas
+drawing fails, solid-colour buttons with the same palette are used. The
+offline game guide uses matching static glass CSS. Benchmark procedure and
+acceptance limits: [docs/MEASUREMENT.md](docs/MEASUREMENT.md).
 
 ## Build options
 
@@ -96,8 +108,8 @@ functional test: [docs/MEASUREMENT.md](docs/MEASUREMENT.md).
 | High | 450–600 MB | 12 GiB+, AVX2, Vulkan, SSD/NVMe |
 | Laptop | 350–450 MB | Mid or High with a battery |
 
-Profiles are internal. The only modes you choose are still Non-Stream and
-Stream.
+Profiles are internal. The only modes you choose are GAMING and
+GAME STREAMING.
 
 ## What changed in 0.2
 
@@ -232,10 +244,10 @@ downloaded packages: `sudo VORTEX_CACHE=/var/cache/vortex sh build.sh`.
 4. **System check** in Vortex Play shows "Your PC: … profile". A 4 GB VM
    with 2 cores normally shows Low or Legacy (VirtualBox may hide AVX or
    Vulkan).
-5. Start Neverball in Non-Stream. In a terminal:
+5. Start Neverball in GAMING. In a terminal:
    `systemctl --user show vortex-background.slice -p CPUWeight` shows 10
    while it runs and 50 after you quit. `gamemoded -s` shows GameMode active.
-6. Select Stream and open OBS. Non-Stream must be refused until OBS is closed.
+6. Select GAME STREAMING and open OBS. GAMING must be refused until OBS is closed.
    Use a local test recording, no real stream keys.
 7. Firefox: open `about:policies` (policies active) and
    `about:preferences#privacy` (Safe Browsing on). Check VLC, sound,

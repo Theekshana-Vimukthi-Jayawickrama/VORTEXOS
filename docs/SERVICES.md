@@ -89,7 +89,7 @@ packages and are ignored:
 
 What does start at login, from `/etc/X11/icewm/startup`:
 
-1. `xsetroot -solid '#101622'` (sets the background colour and exits);
+1. `xsetroot -solid '#080E19'` (sets the background colour and exits);
 2. `vortex --session`: starts `nm-applet` on Mid, High and Laptop, then
    opens Vortex Play (which can be closed).
 

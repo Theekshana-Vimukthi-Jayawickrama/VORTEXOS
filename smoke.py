@@ -4,6 +4,7 @@ import tkinter as tk
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import vortex
+import vortex_ui
 
 
 def rss_mib():
@@ -19,14 +20,19 @@ def check(root):
         for item in widget.winfo_children():
             yield item
             yield from children(item)
-    buttons = {w.cget("text"): w for w in children(root) if isinstance(w, tk.Button)}
+    buttons = {w.cget("text"): w for w in children(root)
+               if isinstance(w, tk.Button) or getattr(w, "is_glass_button", False)}
     boxes = {w.cget("text") for w in children(root) if isinstance(w, tk.Checkbutton)}
     assert "Close Vortex Play while a game runs (frees memory)" in boxes
     assert "Wi-Fi & network" in buttons
+    assert "GAMING" in buttons and "GAME STREAMING" in buttons
     for name in ("Neverball", "Neverputt", "Chromium B.S.U.", "OpenTTD",
                  "GOG · Minigalaxy", "Wine · 32/64-bit EXE…", "Restore saves"):
         assert name in buttons, name
+    assert "AI MODEL TRAINING" not in buttons  # not exposed until it works
+    assert buttons["GAMING"].cget("selected") is True
     print("Window:", root.winfo_width(), root.winfo_height())
+    assert root.winfo_width() <= 1024 and root.winfo_height() <= 768
     with patch("tkinter.filedialog.askopenfilename", return_value=""), patch("vortex.start") as launch:
         buttons["Wine · 32/64-bit EXE…"].invoke()
         launch.assert_not_called()
@@ -41,13 +47,15 @@ def check(root):
         launch.assert_called_once_with(["/usr/local/lib/vortex/vortex_drivers.py"])
     obs = buttons["OBS Studio"]
     assert obs.cget("state") == "disabled"
-    buttons["Stream"].invoke()
+    buttons["GAME STREAMING"].invoke()
     assert obs.cget("state") == "normal"
+    assert buttons["GAME STREAMING"].cget("selected") is True
+    assert buttons["GAMING"].cget("selected") is False
     with patch("vortex.obs_running", return_value=True), patch("tkinter.messagebox.showinfo") as dialog:
-        buttons["Non-Stream"].invoke()
+        buttons["GAMING"].invoke()
         dialog.assert_called_once()
         assert obs.cget("state") == "normal"
-    buttons["Non-Stream"].invoke()
+    buttons["GAMING"].invoke()
     assert obs.cget("state") == "disabled"
     with patch("tkinter.messagebox.showinfo") as dialog:
         buttons["System check"].invoke()

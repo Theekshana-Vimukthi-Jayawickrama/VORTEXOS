@@ -37,6 +37,28 @@ GAMING_CPU_WEIGHT = 10
 BACKGROUND_OOM_SCORE = 900
 PASS_ENV = ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "MANGOHUD_CONFIG", "LANG", "WINEPREFIX")
 RUNNING_STATES = ("active", "activating", "reloading", "deactivating")
+# User-visible launcher modes. Internal identifiers are stable and separate
+# from the exact display names, so labels can change without changing logic.
+MODE_GAMING = "gaming"
+MODE_GAME_STREAMING = "game_streaming"
+MODES = (MODE_GAMING, MODE_GAME_STREAMING)
+MODE_LABELS = {
+    MODE_GAMING: "GAMING",
+    MODE_GAME_STREAMING: "GAME STREAMING",
+}
+
+
+def normalize_mode(mode):
+    """Return an explicit mode identifier.
+
+    Booleans are accepted for backward compatibility with the old boolean
+    state: False means GAMING, True means GAME STREAMING.
+    """
+    if isinstance(mode, bool):
+        return MODE_GAME_STREAMING if mode else MODE_GAMING
+    if mode in MODES:
+        return mode
+    raise ValueError(f"Unknown mode: {mode!r}")
 
 
 def gaming_mode_command(on):
@@ -144,14 +166,21 @@ def obs_running():
     return process_running("obs")
 
 
-def command(name, stream, gamemode, overlay=False):
-    if name == "OBS Studio" and not stream:
-        raise ValueError("Select Stream first.")
+def command(name, mode, gamemode, overlay=False):
+    """Build a launch command for a mode.
+
+    ``mode`` is MODE_GAMING or MODE_GAME_STREAMING; the old boolean state
+    (False/True) is still accepted. Behaviour is unchanged: OBS is allowed
+    only in GAME STREAMING, and GameMode is requested only in GAMING.
+    """
+    mode = normalize_mode(mode)
+    if name == "OBS Studio" and mode != MODE_GAME_STREAMING:
+        raise ValueError("Select GAME STREAMING first.")
     args = APPS[name].copy()
     if name in GAMES and name != "Windows game":
         if overlay:
             args.insert(0, "/usr/bin/mangohud")
-        if not stream and gamemode:
+        if mode == MODE_GAMING and gamemode:
             args.insert(0, "/usr/games/gamemoderun")
     return args
 
@@ -354,8 +383,8 @@ def session_start(settings, popen=subprocess.Popen):
 LANGUAGES = ("English", "සිංහල", "தமிழ்")
 LABELS = {
     "Play session": ("ක්‍රීඩා අරඹන්න", "விளையாடுங்கள்"),
-    "Non-Stream": ("සාමාන්‍ය ක්‍රීඩා", "வழக்கமான முறை"),
-    "Stream": ("සජීවී විකාශය", "நேரலை"),
+    "GAMING": ("සාමාන්‍ය ක්‍රීඩා", "வழக்கமான முறை"),
+    "GAME STREAMING": ("සජීවී විකාශය", "நேரலை"),
     "Browser": ("වෙබ් බ්‍රවුසරය", "இணைய உலாவி"),
     "Music & video": ("සංගීතය සහ වීඩියෝ", "இசை மற்றும் காணொளி"),
     "Driver Manager": ("ඩ්‍රයිවර් කළමනාකරු", "இயக்கி மேலாளர்"),
@@ -395,12 +424,19 @@ def main(session=False):
     if session:
         session_start(settings)
     user_manager = user_manager_available()
+    try:
+        import vortex_ui as ui
+    except ImportError:  # installed as a symlink: look next to the real file
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import vortex_ui as ui
     root = tk.Tk()
     root.title("Vortex  /  Play")
-    bg, panel, mint = "#101622", "#223049", "#69ebc6"
-    root.configure(bg=bg, padx=20, pady=3)
+    # Vortex Glass: static fake glass (colour layering only, no live
+    # blur, no compositor, no timers). See vortex_ui.py.
+    bg, panel, mint = ui.BACKGROUND, ui.SURFACE, ui.ACCENT
+    root.configure(bg=bg, padx=16, pady=6)
     root.resizable(False, False)
-    menu = tk.Menu(root)
+    menu = ui.style_menu(tk.Menu(root))
     root.config(menu=menu)
     library = tk.Menu(menu, tearoff=False)
     menu.add_cascade(label="Game tools", menu=library)
@@ -409,34 +445,39 @@ def main(session=False):
     menu.add_cascade(label="Language", menu=languages)
     for i, name in enumerate(LANGUAGES):
         languages.add_radiobutton(label=name, value=i, variable=language, command=lambda: refresh())
-    stream = obs_running()
+    mode = MODE_GAME_STREAMING if obs_running() else MODE_GAMING
     game = studio = None
-    def label(text, size=11, color="white"):
+    def label(text, size=11, color=ui.TEXT):
         item = tk.Label(root, text=text, fg=color, bg=bg, font=("DejaVu Sans", size))
         item.pack(anchor="w", pady=2)
         return item
     live = "boot=live" in read("/proc/cmdline", "").split()
     label(f"V O R T E X    /    {VERSION}" + ("    LIVE" if live else ""), 10, mint)
     label("Play session", 18)
-    modes = tk.Frame(root, bg=bg)
-    modes.pack(fill="x", pady=3)
+    modes = ui.glass_panel(root)
+    modes.pack(fill="x", pady=4, ipadx=4, ipady=4)
+    # Three equal columns: GAMING, GAME STREAMING, and room reserved
+    # for the upcoming AI MODEL TRAINING switch. No placeholder button
+    # is shown until that mode actually works.
+    for col in (0, 1, 2):
+        modes.columnconfigure(col, weight=1, uniform="modes")
     def button(parent, title, action):
-        return tk.Button(parent, text=title, command=action, bg=panel, fg="white",
-                         relief="flat", padx=16, pady=4, font=("DejaVu Sans", 11))
+        return ui.glass_button(parent, title, action)
     def active(proc):
         return proc is not None and proc.poll() is None
     def select(value):
-        nonlocal stream
-        if not value and (active(studio) or obs_running()):
+        nonlocal mode
+        if value != MODE_GAME_STREAMING and (active(studio) or obs_running()):
             messagebox.showinfo("OBS is open", "Finish recording or streaming and close OBS first.")
             return
-        stream = value
+        mode = value
         refresh()
-    choices = [button(modes, title, lambda v=v: select(v))
-               for v, title in enumerate(["Non-Stream", "Stream"])]
-    for item in choices:
-        item.pack(side="left", expand=True, fill="x", padx=2)
-    note = label("", 10, "#b9cbe3")
+    choices = [button(modes, MODE_LABELS[value], lambda v=value: select(v))
+               for value in MODES]
+    for col, item in enumerate(choices):
+        item.grid(row=0, column=col, sticky="ew", padx=3, pady=2)
+    tk.Frame(modes, bg=panel).grid(row=0, column=2, sticky="ew", padx=3, pady=2)
+    note = label("", 10, ui.TEXT_SECONDARY)
     def playing():
         return active(game) or (user_manager and any(
             active(UnitHandle(unit_name(title))) for title in GAMES))
@@ -587,7 +628,7 @@ def main(session=False):
         if name in GAMES and playing():
             messagebox.showinfo("Game running", "Close your current game first.")
             return
-        args = command(name, stream, os.access('/usr/games/gamemoderun', os.X_OK),
+        args = command(name, mode, os.access('/usr/games/gamemoderun', os.X_OK),
                        overlay.get())
         if name == "Windows game":
             path = demo or filedialog.askopenfilename(title="Select a trusted Windows game",
@@ -645,7 +686,7 @@ def main(session=False):
     for index, name in enumerate(APPS):
         title = "Wine · 32/64-bit EXE…" if name == "Windows game" else name
         cards[name] = button(grid, title, lambda name=name: launch(name))
-        cards[name].grid(row=index // 2, column=index % 2, sticky="ew", padx=2, pady=2)
+        cards[name].grid(row=index // 2, column=index % 2, sticky="ew", padx=3, pady=3)
     def open_guide():
         args = APPS["Browser"] + ["file:///usr/share/vortex/games.html"]
         try:
@@ -657,9 +698,8 @@ def main(session=False):
     close_after = tk.BooleanVar(value=settings["close_launcher"])
     for text, variable in (("FPS & temperatures  ·  Linux games", overlay),
                            ("Close Vortex Play while a game runs (frees memory)", close_after)):
-        tk.Checkbutton(root, text=text, variable=variable,
-                       bg=bg, fg=mint, selectcolor=panel, activebackground=bg,
-                       activeforeground=mint).pack(anchor="w", pady=2)
+        ui.style_checkbutton(tk.Checkbutton(
+            root, text=text, variable=variable)).pack(anchor="w", pady=2)
     system = tk.Frame(root, bg=bg)
     system.pack(fill="x")
     def drivers():
@@ -669,7 +709,7 @@ def main(session=False):
             messagebox.showerror("Driver Manager", str(err))
     for title, action in (("System check", lambda: messagebox.showinfo("System check", report(hardware))),
                           ("Driver Manager", drivers)):
-        button(system, title, action).pack(side="left", fill="x", expand=True, padx=2)
+        button(system, title, action).pack(side="left", fill="x", expand=True, padx=3, pady=2)
     def network():
         try:
             started = network_icon()
@@ -680,7 +720,7 @@ def main(session=False):
                             "The network icon is now in the taskbar, next to the clock. "
                             "Click it to choose a Wi-Fi network." if started else
                             "The network icon is already in the taskbar, next to the clock.")
-    button(root, "Wi-Fi & network", network).pack(fill="x", pady=3)
+    button(root, "Wi-Fi & network", network).pack(fill="x", padx=3, pady=3)
     def export():
         if playing():
             messagebox.showinfo("Save backup", "Close your game before exporting saves.")
@@ -718,13 +758,13 @@ def main(session=False):
     saves = tk.Frame(root, bg=bg)
     saves.pack(fill="x")
     for title, callback in (("Export saves to ZIP", export), ("Restore saves", restore)):
-        button(saves, title, callback).pack(side="left", fill="x", expand=True, padx=2, pady=3)
+        button(saves, title, callback).pack(side="left", fill="x", expand=True, padx=3, pady=3)
     meter = label("", 10, mint)
     if live:
-        label("Live session   •   Local changes disappear on reboot", 9, "#b9cbe3")
+        label("Live session   •   Local changes disappear on reboot", 9, ui.TEXT_SECONDARY)
     def labels(parent):
         for child in parent.winfo_children():
-            if isinstance(child, (tk.Label, tk.Button, tk.Checkbutton)):
+            if isinstance(child, (tk.Label, tk.Button, tk.Checkbutton)) or getattr(child, "is_glass_button", False):
                 text = child.cget("text")
                 if text in LABELS:
                     yield child, text
@@ -735,17 +775,24 @@ def main(session=False):
         lang = language.get()
         for widget, original in localizable:
             widget.config(text=translated(original, lang))
-        for index, item in enumerate(choices):
-            item.config(bg=mint if index == stream else panel, fg=bg if index == stream else "white")
-        hint = translated("OBS available on demand. No automatic broadcast." if stream
+        for item, value in zip(choices, MODES):
+            selected = value == mode
+            if getattr(item, "is_glass_button", False):
+                item.config(selected=selected)  # mint illuminated border
+            else:  # solid-colour fallback button
+                item.config(bg=ui.ELEVATED if selected else panel,
+                            fg=mint if selected else ui.TEXT,
+                            highlightbackground=mint if selected else ui.BORDER)
+        hint = translated("OBS available on demand. No automatic broadcast."
+                          if mode == MODE_GAME_STREAMING
                           else "GameMode requested for the next game, if installed.", lang)
         if user_manager:
             hint += "\n" + translated("Gaming Mode: background apps get less CPU while a game runs.", lang)
         note.config(text=hint)
-        cards["OBS Studio"].config(state="normal" if stream else "disabled")
+        cards["OBS Studio"].config(state="normal" if mode == MODE_GAME_STREAMING else "disabled")
     def update_panel():
-        if not stream and obs_running():
-            select(True)
+        if mode != MODE_GAME_STREAMING and obs_running():
+            select(MODE_GAME_STREAMING)
         meter.config(text=memory())
     def poll():
         if root.winfo_viewable():

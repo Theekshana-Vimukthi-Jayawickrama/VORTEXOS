@@ -28,20 +28,50 @@ class Controller(unittest.TestCase):
     def test_overlay_only_for_game(self):
         self.assertEqual(vortex.command("OBS Studio", True, True, True), ["/usr/bin/obs"])
 
-    def test_nonstream(self):
-        self.assertEqual(vortex.command("Neverball", False, True),
+    def test_gaming_mode(self):
+        self.assertEqual(vortex.command("Neverball", vortex.MODE_GAMING, True),
                          ["/usr/games/gamemoderun", "/usr/games/neverball"])
 
-    def test_stream(self):
-        self.assertEqual(vortex.command("Neverball", True, True), ["/usr/games/neverball"])
+    def test_game_streaming_mode(self):
+        self.assertEqual(vortex.command("Neverball", vortex.MODE_GAME_STREAMING, True),
+                         ["/usr/games/neverball"])
+        self.assertEqual(vortex.command("OBS Studio", vortex.MODE_GAME_STREAMING, True),
+                         ["/usr/bin/obs"])
+
+    def test_mode_identifiers_and_labels(self):
+        self.assertEqual(vortex.MODES, (vortex.MODE_GAMING, vortex.MODE_GAME_STREAMING))
+        self.assertEqual(vortex.MODE_LABELS[vortex.MODE_GAMING], "GAMING")
+        self.assertEqual(vortex.MODE_LABELS[vortex.MODE_GAME_STREAMING], "GAME STREAMING")
+        # Sinhala/Tamil labels still resolve from the new English names.
+        for label in ("GAMING", "GAME STREAMING"):
+            self.assertIn(label, vortex.LABELS)
+            self.assertNotEqual(vortex.translated(label, 1), label)
+            self.assertNotEqual(vortex.translated(label, 2), label)
+
+    def test_command_boolean_backward_compatibility(self):
+        # Old boolean state: False was the gaming mode, True the streaming mode.
+        self.assertEqual(vortex.normalize_mode(False), vortex.MODE_GAMING)
+        self.assertEqual(vortex.normalize_mode(True), vortex.MODE_GAME_STREAMING)
+        self.assertEqual(vortex.command("Neverball", False, True),
+                         vortex.command("Neverball", vortex.MODE_GAMING, True))
+        self.assertEqual(vortex.command("Neverball", True, True),
+                         vortex.command("Neverball", vortex.MODE_GAME_STREAMING, True))
         self.assertEqual(vortex.command("OBS Studio", True, True), ["/usr/bin/obs"])
+        with self.assertRaises(ValueError):
+            vortex.command("OBS Studio", False, True)
+
+    def test_unknown_mode_rejected(self):
+        with self.assertRaises(ValueError):
+            vortex.normalize_mode("training")
+        with self.assertRaises(ValueError):
+            vortex.command("Neverball", "training", True)
 
     def test_no_gamemode(self):
         self.assertEqual(vortex.command("Neverball", False, False), ["/usr/games/neverball"])
 
     def test_no_obs(self):
-        with self.assertRaises(ValueError):
-            vortex.command("OBS Studio", False, True)
+        with self.assertRaisesRegex(ValueError, "GAME STREAMING"):
+            vortex.command("OBS Studio", vortex.MODE_GAMING, True)
 
     def test_unknown_input(self):
         with self.assertRaises(KeyError):

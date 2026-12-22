@@ -31,7 +31,7 @@ mean of three fresh boots under identical conditions.
 | Laptop | 350–450 MB | a Mid or High machine with a battery |
 
 Laptop and the Ultra Lite tier are internal profiles. The only user-visible
-modes are still Non-Stream and Stream.
+modes are GAMING and GAME STREAMING.
 
 ## Desktop evaluation
 
@@ -116,8 +116,8 @@ systemd-run --user --unit=vortex-game-neverball.service --slice=vortex-game.slic
   killed.
 - **After** the game, by systemd, even if Vortex Play was closed or crashed:
   the weight returns to 50. `--runtime` means a reboot or logout also resets it.
-- GameMode (`gamemoderun`) is still requested in Non-Stream mode.
-- OBS in Stream mode joins the protected `vortex-game.slice` as a scope, so it
+- GameMode (`gamemoderun`) is requested in GAMING mode.
+- OBS in GAME STREAMING mode joins the protected `vortex-game.slice` as a scope, so it
   is not slowed down.
 - If the user manager is not reachable, Vortex Play launches the game
   directly as in v0.1, without Gaming Mode.

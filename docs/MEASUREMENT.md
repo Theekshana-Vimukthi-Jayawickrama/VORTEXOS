@@ -70,7 +70,7 @@ For each log it prints:
   resident memory, if MangoHud logged them.
 
 Compare with the same game on the same PC under another OS, and between
-Non-Stream and Stream mode. Record the driver and kernel from the log header.
+GAMING and GAME STREAMING mode. Record the driver and kernel from the log header.
 
 ## 3. VirtualBox reference setup
 
@@ -78,6 +78,26 @@ Non-Stream and Stream mode. Record the driver and kernel from the log header.
 acceleration, ISO as optical drive, no shared folders, network initially
 disconnected. VirtualBox numbers are useful for regressions between builds,
 not as hardware results.
+
+## 4. Vortex Glass UI benchmark
+
+The glass UI is static fake glass (colour layering drawn once, no live
+blur, no compositor, no animation, no redraw timers, no image assets).
+Measure it against the previous launcher on the same machine/VM, same
+profile, three runs each, and publish regressions too:
+
+1. **Launcher PSS** after login with the launcher open and untouched for
+   60 s (e.g. `smem` or `/proc/<pid>/smaps_rollup`).
+2. **Idle RAM** with the section 1 protocol, launcher in its default state.
+3. **Idle CPU** over the same idle window (percentage points, not percent).
+4. **Process count** at idle: the UI must add no new processes.
+5. **Game FPS** with the section 2 protocol, launcher closed during play
+   as usual: average FPS and 1% low.
+
+Acceptance criteria (targets, not results, until measured): launcher PSS
++5 MiB at most, idle RAM +10 MiB at most, idle CPU +0.1 percentage points
+at most, 0 new processes, average FPS regression 1% at most, 1% low
+regression 2% at most.
 
 ## Results
 
