@@ -551,6 +551,16 @@ def main(session=False):
         tk.Button(view, text="Save test", command=lambda: reload(True)).pack()
         reload()
     library.add_command(label="My compatibility log…", command=compatibility)
+    def gaming_report():
+        # Lazy import: the scanner runs only when asked, never at startup.
+        try:
+            import vortex_gaming
+            text = vortex_gaming.format_report(vortex_gaming.scan())
+        except Exception as err:  # a failed scan must never break the launcher
+            messagebox.showerror("Gaming capability report", str(err))
+            return
+        messagebox.showinfo("Gaming capability report", text)
+    library.add_command(label="Gaming capability report…", command=gaming_report)
 
     def select_storage():
         if playing():

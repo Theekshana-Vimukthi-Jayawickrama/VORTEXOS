@@ -73,6 +73,7 @@ install -Dm644 "$src/vortex_drivers.py" "$base/usr/local/lib/vortex/vortex_drive
 install -Dm644 "$src/vortex_hw.py" "$base/usr/local/lib/vortex/vortex_hw.py"
 install -Dm644 "$src/vortex_ui.py" "$base/usr/local/lib/vortex/vortex_ui.py"
 install -Dm644 "$src/vortex_measure.py" "$base/usr/local/lib/vortex/vortex_measure.py"
+install -Dm644 "$src/vortex_gaming.py" "$base/usr/local/lib/vortex/vortex_gaming.py"
 install -Dm644 "$src/vortex.desktop" "$base/usr/share/applications/vortex.desktop"
 install -Dm644 "$src/firewall.conf" "$base/etc/nftables.conf"
 install -Dm644 "$src/zram-generator.conf" "$base/etc/systemd/zram-generator.conf"
@@ -81,7 +82,8 @@ find "$base" -type d -exec chmod 755 {} +
 find "$base" -type f -exec chmod 644 {} +
 chmod 755 "$base/etc/X11/icewm/startup" "$base/usr/local/lib/vortex/vortex.py" \
     "$base/usr/local/lib/vortex/vortex_drivers.py" "$base/usr/local/lib/vortex/vortex-probe" \
-    "$base/usr/local/lib/vortex/vortex_measure.py"
+    "$base/usr/local/lib/vortex/vortex_measure.py" \
+    "$base/usr/local/lib/vortex/vortex_gaming.py"
 mkdir -p config/hooks/live
 cat > config/hooks/live/0900-vortex.hook.chroot <<'HOOK'
 #!/bin/sh
@@ -100,6 +102,7 @@ test -x /usr/lib/wine/wine64
 python3 -c 'import tkinter'
 ln -sf /usr/local/lib/vortex/vortex.py /usr/local/bin/vortex
 ln -sf /usr/local/lib/vortex/vortex_measure.py /usr/local/bin/vortex-measure
+ln -sf /usr/local/lib/vortex/vortex_gaming.py /usr/local/bin/vortex-gaming-report
 python3 -m compileall -q /usr/local/lib/vortex
 ln -sf /etc/firefox-esr/policies.json /usr/share/firefox-esr/distribution/policies.json
 
