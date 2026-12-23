@@ -1,0 +1,10 @@
+#!/bin/sh
+# Friendly names and a time limit for the USB boot menus (BIOS and UEFI).
+set -eu
+for file in boot/grub/grub.cfg isolinux/live.cfg; do
+    [ -f "$file" ] || continue
+    sed -i -E 's/Live system \([^)]*fail-safe mode\)/Start Vortex OS (safe graphics)/; s/\^?Live system \([^)]*\)/Start Vortex OS/' "$file"
+done
+[ ! -f isolinux/isolinux.cfg ] || sed -i 's/^timeout 0$/timeout 150/' isolinux/isolinux.cfg
+[ ! -f isolinux/menu.cfg ] || sed -i 's/^menu title .*/menu title Choose what to start/' isolinux/menu.cfg
+[ ! -f boot/grub/config.cfg ] || sed -i 's/^set default=0$/set default=0\nset timeout=15/' boot/grub/config.cfg

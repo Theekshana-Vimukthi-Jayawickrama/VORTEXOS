@@ -82,7 +82,13 @@ find "$base" -type f -exec chmod 644 {} +
 chmod 755 "$base/etc/X11/icewm/startup" "$base/etc/grub.d/41_vortex_recovery" \
     "$base"/usr/local/bin/* "$base"/usr/local/lib/vortex/vortex-* \
     "$base"/usr/local/lib/vortex/*.py
-mkdir -p config/hooks/live
+mkdir -p config/hooks/live config/hooks/normal config/bootloaders
+# Building only: do not wait for the disk after every unpacked file. The image
+# hook removes this again, so installed systems keep dpkg's safe default.
+mkdir -p config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d
+echo force-unsafe-io > config/includes.chroot_before_packages/etc/dpkg/dpkg.cfg.d/vortex-build
+install -m644 "$src/tools/bootmenu/splash.svg" config/bootloaders/splash.svg
+install -m755 "$src/tools/bootmenu/9000-vortex-menu.hook.binary" config/hooks/normal/9000-vortex-menu.hook.binary
 install -m755 "$src/tools/image-hook.sh" config/hooks/live/0900-vortex.hook.chroot
 if $configure_only; then
     echo "Live image configuration prepared in $dir"

@@ -64,6 +64,7 @@ class VM:
         self.qmp = QMP(qmp)
         self.serial = None
         self.started = time.time()
+        self.disk_boot = not kernel
 
     def _connect(self):
         self.serial = socket.socket(socket.AF_UNIX)
@@ -79,12 +80,16 @@ class VM:
                 pass
             if re.search(until, data):
                 return data
+        self.serial.sendall(b"\x03")        # interrupt a stuck command
         raise TimeoutError(f"no answer in {timeout} s: {data[-300:]!r}")
 
     def wait_shell(self, timeout=120):
         if self.serial is None:
             self._connect()
         end = time.time() + timeout
+        # Typing into the firmware or GRUB would open their menus.
+        if self.disk_boot:
+            time.sleep(max(0, min(20 - (time.time() - self.started), timeout - 4)))
         while time.time() < end:
             self.serial.sendall(b"\nstty -echo; PS1=; echo vm-$((40+2))-ready\n")
             try:

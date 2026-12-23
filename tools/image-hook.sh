@@ -56,6 +56,8 @@ systemctl --global disable pipewire.service pipewire-pulse.service filter-chain.
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service
 systemctl --global disable mpris-proxy.service blueman-applet.service 2>/dev/null || true
 
+rm -f /etc/dpkg/dpkg.cfg.d/vortex-build      # only speeds up the image build
+
 # Record the real result of the steps above for the service audit.
 doc=/usr/share/doc/vortex
 mkdir -p "$doc"
