@@ -16,6 +16,11 @@ USB stick is a 64 MiB image file.
 | `run_matrix.sh` | N fresh boots per RAM size, diagnostics on the last boot. |
 | `top.py`, `func.py` | Print the process table and functional results from a `diag.json`. |
 | `ppm2png.py` | Converts QEMU screenshots. |
+| `vm.py`, `session.py` | Keep a VM running and drive it with a root shell, mouse, keyboard and screenshots. |
+| `boot_iso.py` | Boots a finished ISO by its own menu on BIOS, UEFI and Secure Boot at once. |
+| `install.py` | Clicks through the real installer and leaves a disk ready to boot. |
+| `make_windows_disk.sh` | Makes a small disk that looks like a Windows PC, for dual-boot tests. |
+| `btrfs_recovery.py` | Tests restore points on a real Btrfs loop disk. |
 
 Example (in the container, with the ISO at `/work/b3.iso`):
 
