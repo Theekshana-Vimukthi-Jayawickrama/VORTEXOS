@@ -164,6 +164,8 @@ lists for the corresponding administrator operations.
 |---|---|
 | `vortex-install`, `vortex-screenshot` | start the installer; Print key |
 | `vortex-install.desktop`, `vortex-settings.desktop`, `vortex-tasks.desktop`, `vortex-software.desktop`, `vortex-updates.desktop`, `vortex-recovery.desktop`, `vortex-welcome.desktop` | Start menu entries |
+| `theme.txt`, `background.png` | boot menu look |
+| `vortex-nvidia.conf` | tear-free output with NVIDIA's own driver |
 | `vortex-netboost`, `org.vortex.admin.policy` | Wi-Fi power saving during games; administrator actions |
 
 Removed by the installer on a real disk: live-boot, live-config, Calamares and

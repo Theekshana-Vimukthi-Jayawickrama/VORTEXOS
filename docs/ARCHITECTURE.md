@@ -81,7 +81,7 @@ so it can be tested alone.
 | During games | Gaming Mode stops picom; fullscreen windows bypass it even before that | none |
 | Notifications | dunst (`dunstrc`), started by D-Bus at the first notification | none until then |
 | Start menu and apps | GTK 3 windows | none |
-| Look | `default.theme`, title buttons `closeA.xpm`, `closeI.xpm`, `maximizeA.xpm`, `maximizeI.xpm`, `minimizeA.xpm`, `minimizeI.xpm`, `restoreA.xpm`, `restoreI.xpm`, `theme`, `wallpaper.png`, `vortex.svg`, `settings.ini`; original artwork from `tools/make-artwork.py` | wallpaper pixmap only |
+| Look | `default.theme`, title buttons `closeA.xpm`, `closeI.xpm`, `maximizeA.xpm`, `maximizeI.xpm`, `minimizeA.xpm`, `minimizeI.xpm`, `restoreA.xpm`, `restoreI.xpm`, `theme`, `wallpaper.png`, `vortex.svg`, `settings.ini`, `gtk.css`; original artwork from `tools/make-artwork.py` | wallpaper pixmap only |
 
 `vortex-session` (`vortex_session.py`) runs once at login: wallpaper, saved
 display mode, keyboard, screen timeout, effects, the password agent on
