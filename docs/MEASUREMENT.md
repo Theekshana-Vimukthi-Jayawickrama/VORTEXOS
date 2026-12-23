@@ -1,4 +1,4 @@
-# Vortex OS v0.2 measurement protocol
+# Vortex OS measurements
 
 Targets are not results. A number goes in the results tables below only after
 it has been measured with this protocol, and the table says on what.
@@ -241,3 +241,39 @@ to close its test window first and allows more time for service shutdown.
 No commercial game, store account, real GPU or physical installation has
 been tested. Real GPU DXVK and FPS validation remains outstanding.
 The 8 GB BIOS follow-up (games8.json) launched both 64-bit and 32-bit WineMine in the protected game slice. Both exited after a normal close request. This short-idle run is excluded from RAM comparisons.
+
+## 0.5 release (23 Dec 2026)
+
+`Vortex-0.5-amd64.iso`, 2.0 GB, SHA-256
+`840b226e1229b00ab51ff2b0aa5e605ee9597e385aad1af23c344d113fb4595f`.
+All results are from QEMU/KVM virtual machines without a real graphics card.
+
+### Boot and install
+
+| Test | Result |
+|---|---|
+| USB boot menu starts by itself: BIOS, UEFI, UEFI with Secure Boot | desktop on all three |
+| Install, erase disk, Secure Boot on | boots from its own disk, Secure Boot active, no failed services |
+| Install next to Windows, UEFI (test disk with NTFS and a stand-in boot loader) | boots, Windows in the menu, all 301 Windows files and its boot loader unchanged (SHA-256) |
+| Install, erase disk, BIOS | boots, no failed services. Run on the development image just before release |
+| New account | administrator, in the `gamemode` group; installer and live parts removed |
+| Files in the ISO compared with the source commit | 107 files, 0 differences |
+
+### Desktop, on an installed system
+
+| Test | Result |
+|---|---|
+| Updates: check, install 4 security updates | works, restore point made first |
+| Start an older restore point from the boot menu and keep it | system file back, personal file kept |
+| Software: install and remove GParted | works |
+| Drivers: install the backports kernel (7.3.4) | works, boots, old kernel kept in the menu |
+| Steam | starts to its own installer question; not taken further |
+| Gaming Mode with Neverball | effects, notifications, background priority and screen timeout change and come back |
+| Direct3D 11 test program through DXVK, 32-bit and 64-bit | right pixel, on software Vulkan |
+| NVIDIA driver 550.163.01 | installs and its modules build; never loaded, no card present |
+
+### Not tested
+
+Real PCs, real graphics cards, glass effects on a GPU, game FPS, GTA V or any other
+bought game, Proton, comparison with Windows, input latency, Wi-Fi, Bluetooth,
+suspend, processor speed switching, Heroic and the other Flatpak apps.

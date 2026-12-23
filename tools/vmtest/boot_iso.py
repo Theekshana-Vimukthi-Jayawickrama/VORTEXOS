@@ -13,7 +13,7 @@ from vm import VM
 vms = {}
 for kind in ("bios", "uefi", "secure"):
     vms[kind] = VM(f"iso-{kind}", mem=2048, cpus=2, iso=sys.argv[1], uefi=kind != "bios", secure=kind == "secure")
-for second in (6, 12, 45, 65, 85):
+for second in (8, 50, 75, 100, 125):
     time.sleep(max(0, second - (time.time() - vms["bios"].started)))
     for kind, vm in vms.items():
         vm.shot(f"t{second:02}")

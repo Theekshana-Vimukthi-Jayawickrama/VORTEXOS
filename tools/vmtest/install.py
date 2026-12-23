@@ -26,14 +26,16 @@ vm = VM(name, mem=4096, cpus=4, uefi=firmware != "bios", secure=firmware == "sec
 print("shell", vm.wait_shell(), "desktop", vm.desktop(), flush=True)
 if "--push" in options:
     print("push", vm.push(options["--push"]), flush=True)
-time.sleep(2)
-vm.user("(setsid vortex-shell welcome >/dev/null 2>&1 &)")
-time.sleep(4)
-vm.click(921, 378)                       # Install
-for _ in range(40):
+# Use the Welcome window that login opens. One started from the root console is
+# outside the login session, and polkit then refuses to open the installer.
+time.sleep(6)
+for _ in range(12):                      # Welcome may still be loading
+    vm.click(921, 378)                   # Install
+    time.sleep(4)
     if vm.shell("pgrep -x calamares")[0] == 0:
         break
-    time.sleep(0.5)
+else:
+    sys.exit("the installer did not open")
 time.sleep(6)
 vm.shot("i1-welcome")
 for page in range(3):                    # welcome, location, keyboard
