@@ -261,6 +261,9 @@ All results are from QEMU/KVM virtual machines without a real graphics card.
 
 ### Desktop, on an installed system
 
+Run on a development install updated with the release code, except the 64-bit DXVK
+test, which ran on the release ISO.
+
 | Test | Result |
 |---|---|
 | Updates: check, install 4 security updates | works, restore point made first |
