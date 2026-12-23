@@ -259,6 +259,23 @@ All results are from QEMU/KVM virtual machines without a real graphics card.
 | New account | administrator, in the `gamemode` group; installer and live parts removed |
 | Files in the ISO compared with the source commit | 107 files, 0 differences |
 
+### Idle memory
+
+`tools/vmtest/idle.py`: three fresh boots each, no input, read 390 s after power-on
+from outside the VM. MiB used (`MemTotal - MemAvailable`), **with the Welcome window
+open**, 2 virtual processors.
+
+| VM memory | From USB: boot 1 / 2 / 3 | Mean | Installed: boot 1 / 2 / 3 | Mean |
+|---|---|---|---|---|
+| 2 GB | 244.5 / 243.3 / 244.8 | **244** | 249.3 / 252.7 / 253.2 | **252** |
+| 4 GB | 278.4 / 278.7 / 279.7 | **279** | 288.8 / 289.3 / 288.9 | **289** |
+| 8 GB | 347.1 / 353.9 / 348.8 | **350** | 361.2 / 355.1 / 357.8 | **358** |
+
+Welcome opens only at the first start. One reading of the plain installed desktop
+(4 GB, soon after start) was 266 MiB. Version 0.2 used 185, 424 and 473 MiB on 2, 4
+and 8 GB: 0.5 uses less on 4 and 8 GB and more on 2 GB. A real graphics driver and
+the glass effects need extra memory that a VM cannot show. Windows was not measured.
+
 ### Desktop, on an installed system
 
 Run on a development install updated with the release code, except the 64-bit DXVK
