@@ -30,6 +30,8 @@ class LineEndings(unittest.TestCase):
         except (OSError, subprocess.CalledProcessError):
             self.skipTest("git not available")
         for name in files:
+            if name.endswith(".png"):
+                continue        # binary
             data = (ROOT / name).read_bytes()
             self.assertNotIn(b"\r", data, name)
 
@@ -202,6 +204,12 @@ class Build(unittest.TestCase):
         for source in re.findall(r'install -Dm644 "\$src/([^"]+)"',
                                  text("build.sh")):
             self.assertTrue((ROOT / source).is_file(), source)
+
+    def test_installer_leaves_partition_table_to_firmware_type(self):
+        """A forced GPT table made BIOS installs unbootable."""
+        text = (Path(__file__).parent / "rootfs/etc/calamares/modules/partition.conf").read_text(encoding="utf-8")
+        keys = [line.split(":")[0] for line in text.splitlines() if line and line[0] not in "# "]
+        self.assertNotIn("defaultPartitionTableType", keys)
 
     def test_every_rootfs_file_is_documented(self):
         services = text("docs/SERVICES.md") + text("docs/ARCHITECTURE.md")
