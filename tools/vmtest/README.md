@@ -20,6 +20,8 @@ USB stick is a 64 MiB image file.
 | `boot_iso.py` | Boots a finished ISO by its own menu on BIOS, UEFI and Secure Boot at once. |
 | `install.py` | Clicks through the real installer and leaves a disk ready to boot. |
 | `make_windows_disk.sh` | Makes a small disk that looks like a Windows PC, for dual-boot tests. |
+| `d3d9probe.c`, `d3d10probe.c`, `d3d11probe.c`, `d3d12probe.c` | Tiny Windows programs: draw one colour, read it back, exit 0 if it is right. |
+| `launcher.c` | Windows program that starts a second one and exits, like a game launcher. |
 | `btrfs_recovery.py` | Tests restore points on a real Btrfs loop disk. |
 
 Example (in the container, with the ISO at `/work/b3.iso`):

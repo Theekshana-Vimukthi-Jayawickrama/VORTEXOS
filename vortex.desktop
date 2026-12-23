@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Vortex Play
-Exec=/usr/local/bin/vortex
+Name=Games
+Comment=All your games in one place
+Exec=/usr/local/bin/vortex-shell games
 Icon=vortex
 Categories=Game;
 Terminal=false

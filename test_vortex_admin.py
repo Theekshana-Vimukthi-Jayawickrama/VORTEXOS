@@ -33,6 +33,32 @@ class Admin(unittest.TestCase):
             with self.assertRaises(admin.AdminError):
                 admin.act("install", bad, calls.append, items, live=False)
 
+    def test_chrome_brings_and_removes_its_source(self):
+        items = admin.catalog(CATALOG)
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp) / "google-chrome.sources"
+            with patch.object(admin, "SOURCES", {"google-chrome": target}), \
+                    patch.object(admin, "SHIPPED", ROOT / "rootfs/usr/share/vortex"):
+                admin.act("install", "chrome", lambda argv: None, items, live=False)
+                text = target.read_text()
+                self.assertIn("Signed-By: /usr/share/vortex/google-linux.asc", text)
+                self.assertIn("https://dl.google.com", text)
+                target.write_text("kept by Chrome")
+
+                def broken(argv):
+                    raise admin.AdminError("offline")
+                with self.assertRaises(admin.AdminError):
+                    admin.act("install", "chrome", broken, items, live=False)
+                self.assertEqual(target.read_text(), "kept by Chrome")
+                admin.act("remove", "chrome", lambda argv: None, items, live=False)
+                self.assertFalse(target.exists())
+
+                def fail(argv):
+                    raise admin.AdminError("offline")
+                with self.assertRaises(admin.AdminError):
+                    admin.act("install", "chrome", fail, items, live=False)
+                self.assertFalse(target.exists())
+
     def test_live_system_refuses_changes(self):
         for action in ("install", "remove", "update", "restore", "snapshot"):
             with self.assertRaises(admin.AdminError):

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Vortex Games (Windows programs)
+Exec=/usr/local/bin/vortex-shell games %f
+Icon=vortex
+NoDisplay=true
+Terminal=false
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-msdos-program;application/x-msi;

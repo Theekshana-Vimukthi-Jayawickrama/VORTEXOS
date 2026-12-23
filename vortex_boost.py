@@ -15,6 +15,7 @@ effects compositor, which is started again afterwards.
 """
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -67,6 +68,44 @@ def available_mib():
     return 0
 
 
+def background_cgroup():
+    """The cgroup folder of every browser, chat and store window, or None."""
+    uid = os.getuid()
+    path = Path(f"/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service/vortex.slice/{SLICE}")
+    return path if (path / "memory.reclaim").exists() else None
+
+
+def total_mib():
+    match = re.search(r"MemTotal:\s+(\d+)", _read("/proc/meminfo"))
+    return int(match[1]) // 1024 if match else 0
+
+
+def reclaim_amount(total, available, used):
+    """MiB of idle background memory to compress before a game.
+
+    Only when free memory is short of what a big game wants (60% of the PC,
+    at most 12 GiB). A quarter stays in place so the apps answer at once.
+    """
+    wanted = min(total * 0.6, 12288)
+    return int(min(wanted - available, used * 0.75)) if available < wanted and used > 100 else 0
+
+
+def reclaim(group=None):
+    """Compress memory that background apps are not using. They stay open."""
+    group = group or background_cgroup()
+    if not group:
+        return 0
+    try:
+        used = int(_read(group / "memory.current", "0")) // 2**20
+        amount = reclaim_amount(total_mib(), available_mib(), used)
+        # In steps: the kernel stops early with an error once nothing idle is left.
+        for _ in range(0, amount, 64):
+            (group / "memory.reclaim").write_text("64M")
+    except (OSError, ValueError):
+        pass
+    return max(0, used - int(_read(group / "memory.current", "0")) // 2**20)
+
+
 def set_weight(weight, run=_run):
     return run([SYSTEMCTL, "--user", "set-property", "--runtime", SLICE,
                 f"CPUWeight={weight}"])[0] == 0
@@ -99,6 +138,9 @@ def start(run=_run, pids=own_pids, kill=os.kill, path=None):
     if any(Path("/sys/class/net").glob("*/wireless")) and os.access(NETBOOST, os.X_OK):
         state["wifi"] = run(["/usr/bin/pkexec", "--disable-internal-agent", NETBOOST, "on"])[0] == 0
     set_weight(GAMING_WEIGHT, run)
+    if background_cgroup():               # takes a second or two; the game need not wait
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "reclaim"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     state["ram_after_mib"] = available_mib()
     path.write_text(json.dumps(state))
     return state
@@ -166,9 +208,19 @@ def game_command(args, env, cards, access=os.access):
     argv = list(args)
     if env.get("VORTEX_OVERLAY") == "1" and access("/usr/bin/mangohud", os.X_OK):
         argv = ["/usr/bin/mangohud"] + argv
-    if access("/usr/games/gamemoderun", os.X_OK):
-        argv = ["/usr/games/gamemoderun"] + argv
     return argv, env
+
+
+def register(pid, run=_run):
+    """Ask GameMode to look after this process and everything it starts.
+
+    gamemoderun preloads a library into every helper program instead. That
+    library is missing inside Proton's container, and one Wine helper that
+    stays behind would keep Gaming Mode on after the game.
+    """
+    name = "com.feralinteractive.GameMode"
+    return run(["/usr/bin/busctl", "--user", "--timeout=5", "call", name, "/com/feralinteractive/GameMode",
+                name, "RegisterGame", "i", str(pid)])
 
 
 def main(argv):
@@ -178,12 +230,15 @@ def main(argv):
         except ValueError as error:
             print(error, file=sys.stderr)
             return 2
+        register(os.getpid())            # exec keeps this process id, so the game is registered
         os.execvpe(args[0], args, env)
     action = argv[1] if len(argv) == 2 else ""
     if action == "start":
         start()
     elif action == "end":
         end()
+    elif action == "reclaim":
+        print(f"{reclaim()} MiB of background apps compressed")
     elif action == "status":
         active = state_file().exists()
         governor = _read("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor", "not available")

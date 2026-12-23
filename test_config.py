@@ -149,8 +149,9 @@ class Desktop(unittest.TestCase):
 
     def test_background_menu_wrapper_matches_launcher(self):
         menu = text("rootfs/etc/X11/icewm/menu")
-        wrapper = " ".join(vortex.wrap("Browser", ["/usr/bin/firefox-esr"]))
-        self.assertIn(wrapper, menu)
+        self.assertIn("/usr/local/bin/vortex-browser", menu)
+        wrapper = " ".join(vortex.wrap("Browser", ["/usr/bin/firefox-esr"])[:-1])
+        self.assertIn(f'exec {wrapper} "$@"', text("rootfs/usr/local/bin/vortex-browser"))
 
     def test_session_and_autologin(self):
         session = text("rootfs/usr/share/xsessions/vortex.desktop")
@@ -166,7 +167,7 @@ class Build(unittest.TestCase):
         build = recipe()
         for option in ("--distribution trixie", "--architectures amd64", "--apt-recommends false",
                        '--debootstrap-options "--variant=minbase"', '--backports "$backports"',
-                       "nomodeset", "zswap.enabled=0", "--iso-volume VORTEX_05"):
+                       "nomodeset", "zswap.enabled=0", "--iso-volume VORTEX_06"):
             self.assertIn(option, build)
         self.assertIn(f"version={vortex.VERSION}\n", build)
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Picture viewer: no thumbnail bar, so no thumbnail service is needed. -->
+<channel name="ristretto" version="1.0">
+  <property name="window" type="empty">
+    <property name="thumbnails" type="empty">
+      <property name="show" type="bool" value="false"/>
+    </property>
+  </property>
+  <property name="errors" type="empty">
+    <property name="missing-thumbnailer" type="bool" value="false"/>
+  </property>
+</channel>

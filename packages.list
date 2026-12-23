@@ -110,6 +110,16 @@ arandr
 xterm
 mousepad
 xarchiver
+ristretto
+# Pictures from phones and the web: WebP, AVIF and HEIC (160 KB together).
+webp-pixbuf-loader
+libavif-gdk-pixbuf
+heif-gdk-pixbuf
+galculator
+uget
+jstest-gtk
+# File windows for the Flatpak stores (Heroic, Lutris).
+xdg-desktop-portal-gtk
 unzip
 zstd
 p7zip-full
@@ -153,11 +163,20 @@ minigalaxy
 winetricks
 fonts-lklug-sinhala
 fonts-lohit-taml
+# Chinese, Japanese, Hindi, Bengali, Thai and part of Korean: 8 MB. All of it: Software.
+fonts-droid-fallback
+fonts-lohit-deva
+fonts-lohit-beng-bengali
+fonts-tlwg-loma
+# Videos inside games run by Wine.
+gstreamer1.0-libav
 
 # Apps
 firefox-esr
 vlc
 obs-studio
+# Unpacks RAR archives (xarchiver uses it).
+unrar
 
 # Security and memory
 apparmor

@@ -155,6 +155,14 @@ Gaming adds that to all installed games that have no options yet
 | Wi-Fi power saving off (`vortex-netboost`) | yes, per device |
 | Two-GPU laptops: the game runs on the faster GPU | per game |
 
+Since 0.6, `vortex-game` registers the game with GameMode over D-Bus by its process id and then becomes
+the game. Everything the game starts inherits the priority, also inside Proton's container. The old way,
+`gamemoderun`, preloads a library into every helper program.
+
+When free memory is short of what a large game wants (60% of the PC, at most 12 GB), `vortex-boost`
+also asks the kernel to compress memory that background apps are not using (`memory.reclaim` of
+`vortex-background.slice`). A quarter stays in place and nothing is closed.
+
 Before 0.5 the CPU governor never changed: GameMode's helper only works for
 members of the `gamemode` group and no user was in it. Build and installer now
 add it. `91-vortex-gaming.conf` raises `vm.max_map_count`, which many large
@@ -331,3 +339,11 @@ safe-graphics boot entry.
 ## 0.3 game guide
 
 The launcher opens the local games.html in Firefox on demand. It includes English, Sinhala and Tamil instructions.
+
+## Software that is not plain Debian (0.6)
+
+| What | Why | Kept safe by |
+|---|---|---|
+| IceWM 3.7.4-1+0vortex1 | Debian's version wakes the processor 62 times a second ([patch](../tools/icewm/idle-wakeups.patch)) | built from Debian's signed source; a later Debian security update has a higher version and replaces it |
+| umu-launcher 1.4.4 | Proton without Steam; not in Debian 13 | fixed version and SHA-256 in `build.sh` |
+| Google Chrome | only if the user installs it; not on the ISO | Google's key is on the ISO and signs only Google's source |

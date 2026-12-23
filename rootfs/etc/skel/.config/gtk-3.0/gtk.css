@@ -16,3 +16,7 @@ entry { background-image: none; background-color: #0A1320; border: 1px solid #38
 entry:focus { border-color: #69EBC6; box-shadow: none; }
 scrollbar, scrollbar trough { background-color: transparent; border: none; }
 scrollbar slider { background-color: #38556B; }
+
+/* Places list in "Open file" windows: the theme leaves it grey. */
+placessidebar, placessidebar list, .sidebar, .sidebar list { background-color: #0a121d; }
+placessidebar row:selected, .sidebar row:selected { background-color: #1c3a3c; }

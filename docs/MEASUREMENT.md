@@ -297,3 +297,24 @@ test, which ran on the release ISO.
 Real PCs, real graphics cards, glass effects on a GPU, game FPS, GTA V or any other
 bought game, Proton, comparison with Windows, input latency, Wi-Fi, Bluetooth,
 suspend, processor speed switching, Heroic and the other Flatpak apps.
+
+## 0.6 release (23 Dec 2026)
+
+Virtual machine, 2 processors, 4 GB of memory, no graphics card. These numbers say nothing about
+game speed on a real PC.
+
+| What | 0.5 | 0.6 |
+|---|---|---|
+| IceWM wakeups with an empty desktop | 62 per second | 1 per second |
+| IceWM processor use with an empty desktop | about 1.3% of one processor | 0.15% |
+| Driver check during start, fast disk | 254 ms | 60 ms |
+| Driver check during start, slow disk | 5.6 and 6.0 s | 0.1 s |
+| **Whole start, fast disk** | 4.5 s | 4.7 s, no real difference |
+| **Whole start, slow disk** | 45.7 and 46.6 s | 47.0 and 46.4 s, no real difference |
+
+The slow disk was limited to 130 reads per second and 110 MB/s, to act like an old hard drive. The
+driver check ran next to other services that take longer, so the whole start did not get shorter.
+
+**Memory for a game.** With a program holding 2.3 GB in the background, Gaming Mode raised free memory
+from 533 to 2,357 MB in 2.2 seconds. The test data compresses easily; real programs give less. With
+Firefox and four tabs open 3 GB were still free, so nothing was compressed, as intended.

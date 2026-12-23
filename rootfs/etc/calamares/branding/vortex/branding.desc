@@ -10,10 +10,10 @@ navigation: widget
 strings:
   productName: "Vortex OS"
   shortProductName: "Vortex"
-  version: "0.5"
-  shortVersion: "0.5"
-  versionedName: "Vortex OS 0.5"
-  shortVersionedName: "Vortex 0.5"
+  version: "0.6"
+  shortVersion: "0.6"
+  versionedName: "Vortex OS 0.6"
+  shortVersionedName: "Vortex 0.6"
   bootloaderEntryName: "Vortex OS"
   productUrl: "https://github.com/Theekshana-Vimukthi-Jayawickrama/VORTEXOS"
 images:

@@ -8,6 +8,7 @@ path, option or shell text. Progress lines go to stdout.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -25,6 +26,12 @@ ACTIONS = {"install": 1, "remove": 1, "refresh": 0, "update": 0, "snapshot": 0,
            "snapshots": 0, "snapshot-delete": 1, "restore": 1}
 
 
+# Software makers with their own signed package source. Chrome replaces this file
+# with an identical one and keeps it up to date, so "Updates" covers it.
+SOURCES = {"google-chrome": Path("/etc/apt/sources.list.d/google-chrome.sources")}
+SHIPPED = Path("/usr/share/vortex")
+
+
 class AdminError(Exception):
     pass
 
@@ -40,6 +47,7 @@ def catalog(path=CATALOG):
     for item in data["software"]:
         good = (re.fullmatch(r"[a-z0-9-]{2,40}", item["id"])
                 and item["kind"] in ("apt", "flatpak")
+                and item.get("source") in (None, *SOURCES)
                 and item["targets"]
                 and all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+:_-]*", t) for t in item["targets"]))
         if not good:
@@ -116,10 +124,22 @@ def act(action, argument=None, run=execute, items=None, live=None):
                 run(["/usr/bin/flatpak", "uninstall", "--system", "--noninteractive", "-y",
                      *item["targets"]])
         elif action == "install":
-            run(APT + ["update"])
-            run(APT + ["-y", "--no-remove", "install", "--no-install-recommends", *item["targets"]])
+            source = item.get("source")
+            if source and SOURCES[source].exists():
+                source = None             # its package keeps this file up to date
+            if source:
+                shutil.copyfile(SHIPPED / f"{source}.sources", SOURCES[source])
+            try:
+                run(APT + ["update"])
+                run(APT + ["-y", "--no-remove", "install", "--no-install-recommends", *item["targets"]])
+            except AdminError:
+                if source:            # do not leave a source behind for software that is not there
+                    SOURCES[source].unlink(missing_ok=True)
+                raise
         else:
             run(APT + ["-y", "remove", *item["targets"][:1]])
+            if item.get("source"):
+                SOURCES[item["source"]].unlink(missing_ok=True)
     elif action == "refresh":
         run(APT + ["-qq", "update"])
         done = subprocess.run(APT + ["-s", "dist-upgrade"], env=ENV, capture_output=True, text=True)

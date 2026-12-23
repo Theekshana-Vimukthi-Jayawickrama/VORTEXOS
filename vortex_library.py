@@ -98,7 +98,14 @@ def _steam_games(home):
 
 
 def _lutris_games(home):
-    db_path = home / ".local/share/lutris/pga.db"
+    entries = []
+    for relative in (".local/share/lutris/pga.db",
+                     ".var/app/net.lutris.Lutris/data/lutris/pga.db"):
+        entries += _lutris_database(home / relative)
+    return entries
+
+
+def _lutris_database(db_path):
     if db_path.is_symlink() or not db_path.is_file():
         return []
     entries = []
@@ -126,9 +133,11 @@ def _lutris_games(home):
 def _epic_games(home):
     """Heroic uses Legendary; its installed.json lists Epic installs."""
     entries = []
+    flatpak = ".var/app/com.heroicgameslauncher.hgl/config/"
     for relative in (".config/legendary/installed.json",
-                     ".var/app/com.heroicgameslauncher.hgl/config/"
-                     "legendary/installed.json"):
+                     ".config/heroic/legendaryConfig/legendary/installed.json",
+                     flatpak + "legendary/installed.json",
+                     flatpak + "heroic/legendaryConfig/legendary/installed.json"):
         text = _read_text(home / relative)
         if not text:
             continue
@@ -147,6 +156,35 @@ def _epic_games(home):
                     title=title.strip()[:120], source="epic",
                     path=str(info.get("install_path") or "")[:500],
                     app_id=str(app_id)[:80]))
+    return entries
+
+
+def _json(path):
+    try:
+        return json.loads(_read_text(path) or "null")
+    except ValueError:
+        return None
+
+
+def _heroic_gog_games(home):
+    """GOG games installed by Heroic: ids in one file, names in another."""
+    entries = []
+    for base in (home / ".config/heroic",
+                 home / ".var/app/com.heroicgameslauncher.hgl/config/heroic"):
+        installed = _json(base / "gog_store/installed.json")
+        library = _json(base / "store_cache/gog_library.json")
+        installed = installed.get("installed") if isinstance(installed, dict) else None
+        library = library.get("games") if isinstance(library, dict) else None
+        titles = {str(g.get("app_name")): g.get("title") for g in library or []
+                  if isinstance(g, dict)}
+        for item in (installed if isinstance(installed, list) else [])[:MAX_ENTRIES]:
+            if not isinstance(item, dict) or item.get("is_dlc"):
+                continue
+            app_id, path = str(item.get("appName") or ""), str(item.get("install_path") or "")
+            title = titles.get(app_id) or Path(path).name
+            if app_id and isinstance(title, str) and title.strip():
+                entries.append(GameEntry(title=title.strip()[:120], source="gog",
+                                         path=path[:500], app_id=app_id[:80]))
     return entries
 
 
@@ -214,7 +252,8 @@ def scan_library(home=None, root="/"):
     """
     home = Path(home) if home is not None else Path.home()
     found = []
-    for parser in (_steam_games, _lutris_games, _epic_games, _gog_games):
+    for parser in (_steam_games, _lutris_games, _epic_games, _heroic_gog_games,
+                   _gog_games):
         try:
             found += parser(home)
         except Exception:  # one bad source must not break the library

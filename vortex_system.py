@@ -119,6 +119,20 @@ def effects_wanted(setting, profile, renderer):
     return setting == "on" or (setting == "auto" and profile in ("Low", "Mid", "High", "Laptop"))
 
 
+def controllers(path="/proc/bus/input/devices"):
+    """Names of connected game controllers."""
+    try:
+        blocks = Path(path).read_text(errors="replace").split("\n\n")
+    except OSError:
+        return []
+    found = []
+    for block in blocks:
+        name = re.search(r'^N: Name="(.*)"', block, re.M)
+        if name and re.search(r"^H: Handlers=.*\bjs\d+", block, re.M):
+            found.append(name[1])
+    return list(dict.fromkeys(found))
+
+
 def graphics_advice(cards, names=None):
     """(needs the user to act, one plain sentence) from vortex_boost.gpus()."""
     names = names or {"0x10de": "NVIDIA", "0x1002": "AMD", "0x8086": "Intel"}

@@ -3,13 +3,14 @@
 Software, Updates, Recovery and Welcome. Each window is started on demand
 and leaves nothing running when it closes.
 
-  vortex-shell start|quick|settings [page]|tasks|software|updates|recovery|welcome
+  vortex-shell games [game]|start|quick|settings [page]|tasks|software|updates|recovery|welcome
 """
 import json
 import os
 import signal
 import subprocess
 import sys
+from shlex import join as shlex_join, split as shlex_split  # noqa: F401 (Games window)
 from pathlib import Path
 from threading import Thread
 
@@ -37,6 +38,8 @@ window.popup:not(.glass) .panel { border-radius: 0; }
 .side { background-color: rgba(6,12,22,.38); border-right: 1px solid rgba(166,200,226,.14); }
 .card { background-color: rgba(120,160,200,.11); border: 1px solid rgba(166,200,226,.15);
   border-radius: 11px; padding: 14px; }
+.cover { background-image: linear-gradient(to bottom, rgba(70,110,150,.34), rgba(20,36,58,.55));
+  border: 1px solid rgba(166,200,226,.16); border-radius: 8px; }
 .title { font-size: 21px; font-weight: 600; }
 .head { font-size: 14px; font-weight: 600; }
 .dim { color: #A4B7CB; font-size: 12px; }
@@ -227,19 +230,21 @@ class Window(Gtk.ApplicationWindow):
 
 
 # --- Start menu -------------------------------------------------------------
-PINNED = ["vortex.desktop", "steam.desktop", "firefox-esr.desktop", "pcmanfm.desktop",
+PINNED = ["vortex.desktop", "steam.desktop", "google-chrome.desktop", "firefox-esr.desktop", "pcmanfm.desktop",
           "vortex-software.desktop", "vortex-settings.desktop", "vortex-tasks.desktop",
           "vlc.desktop", "com.obsproject.Studio.desktop", "vortex-drivers.desktop",
           "vortex-updates.desktop", "openttd.desktop"]
 
 
-FRIENDLY = {"pcmanfm.desktop": "Files", "firefox-esr.desktop": "Firefox", "vlc.desktop": "VLC",
+FRIENDLY = {"pcmanfm.desktop": "Files", "firefox-esr.desktop": "Firefox", "vlc.desktop": "Music and video",
+            "org.xfce.ristretto.desktop": "Pictures", "galculator.desktop": "Calculator", "uget-gtk.desktop": "Downloads",
+            "jstest-gtk.desktop": "Controller test", "com.obsproject.Studio.desktop": "OBS Studio",
             "vortex-drivers.desktop": "Drivers", "arandr.desktop": "Arrange screens",
             "org.pulseaudio.pavucontrol.desktop": "Sound mixer", "org.xfce.mousepad.desktop": "Text editor",
             "nm-connection-editor.desktop": "Network connections", "blueman-manager.desktop": "Bluetooth",
             "debian-xterm.desktop": "Terminal", "xarchiver.desktop": "Archive manager"}
 # Parts of other programs that only confuse in a menu.
-HIDDEN = {"debian-uxterm.desktop", "blueman-adapters.desktop", "icewm.desktop", "picom.desktop", "calamares.desktop",
+HIDDEN = {"debian-uxterm.desktop", "blueman-adapters.desktop", "icewm.desktop", "picom.desktop", "vortex-exe.desktop", "calamares.desktop",
           "pcmanfm-desktop-pref.desktop", "lxpolkit.desktop", "feh.desktop", "yudit.desktop", "org.xfce.mousepad-settings.desktop"}
 
 
@@ -506,9 +511,14 @@ class Settings(Window):
         root.add(side_area)
         root.pack_start(self.stack, True, True, 0)
         self.add(root)
-        self.show_page(page if page in self.tabs else "system")
-        self.tabs.get(page, self.tabs["system"]).set_active(True)
-        self.tabs.get(page, self.tabs["system"]).grab_focus()
+        self.go(page)
+
+    def go(self, page):
+        """Open a page; also called when Settings is started again while it is open."""
+        page = page if page in self.tabs else "system"
+        self.show_page(page)
+        self.tabs[page].set_active(True)
+        self.tabs[page].grab_focus()
 
     def show_page(self, key):
         if key not in self.built:
@@ -705,6 +715,10 @@ class Settings(Window):
                   self.toggle(self.settings["overlay"], lambda on: self.store(overlay=on)))
         self.card(page, "Steam games", "Use Gaming Mode for every installed Steam game. Close Steam first. Launch "
                   "options you set yourself are kept.", button("Turn on", self.steam))
+        pads = system.controllers()
+        self.card(page, "Controllers", ("Connected: " + ", ".join(pads)) if pads else "None connected. Plug one in, or "
+                  "pair it on the Bluetooth page. Xbox, PlayStation, Switch and most USB controllers work directly.",
+                  button("Test", lambda: spawn(["/usr/bin/jstest-gtk"])))
         self.card(page, "Graphics drivers", "NVIDIA cards need NVIDIA's own driver for full speed.",
                   button("Open", lambda: shell("drivers")))
         report = label("Checking…", wrap=True)
@@ -990,7 +1004,8 @@ class Software(AdminWindow):
     def change(self, item, present):
         text = "Your files stay on this PC." if present else (
             "This downloads the app and what it needs."
-            + (" It comes from Flathub." if item["kind"] == "flatpak" else " It comes from Debian."))
+            + (" It comes from Flathub." if item["kind"] == "flatpak" else f" It comes from {item.get('from', 'Debian')}.")
+            + (" " + item["terms"] if item.get("terms") else ""))
         if ask(self, f"{'Remove' if present else 'Install'} {item['name']}?", text):
             self.admin(["remove" if present else "install", item["id"]], lambda _r: self.fill())
 
@@ -1196,7 +1211,7 @@ class Welcome(Window):
             root.add(label("You are running from the USB stick. Your PC has not been changed.", wrap=True))
             choices = (
                 ("Try it first", "Play the included games and check your screen, sound and Wi-Fi.", "Play",
-                 lambda: spawn(["/usr/local/bin/vortex"]), ()),
+                 lambda: shell("games"), ()),
                 ("Install Vortex OS", "Next to Windows or on its own disk. Back up your files first.", "Install",
                  lambda: spawn(["/usr/local/bin/vortex-install"]), ("suggested",)),
                 ("Check your hardware", "See whether your graphics, sound and network are ready.", "Check",
@@ -1208,8 +1223,8 @@ class Welcome(Window):
             choices = (
                 ("1. Graphics driver", advice, "Drivers",
                  lambda: shell("drivers"), ("suggested",) if needed else ()),
-                ("2. Your games", "Open Steam, or add Epic and GOG with Heroic from Software.", "Software",
-                 lambda: shell("software"), ()),
+                ("2. Your games", "Sign in to your stores, or add games that are already on a drive.", "Games",
+                 lambda: shell("games"), ()),
                 ("3. Updates", "Get the newest security fixes.", "Updates", lambda: shell("updates"), ()))
         for title, text, action, run, classes in choices:
             card = box(False, 14, "card")
@@ -1231,24 +1246,32 @@ WINDOWS = {"start": StartMenu, "quick": Quick, "settings": Settings, "tasks": Ta
 
 def main(argv):
     name = argv[1] if len(argv) > 1 else "start"
+    if name == "games":
+        import vortex_library_ui      # only this window needs it
+        WINDOWS[name] = vortex_library_ui.Games
     if name not in WINDOWS:
         print(__doc__.strip())
         return 2
     if os.geteuid() == 0:
         print("Open this as a normal user.", file=sys.stderr)
         return 1
-    app = Gtk.Application(application_id="org.vortex.Shell." + name)
-    def activate(_app):
+    app = Gtk.Application(application_id="org.vortex.Shell." + name, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+
+    def started(_app, line):          # also called when it is started again while it is open
+        words = line.get_arguments()[1:]
         existing = app.get_windows()
         if existing:                  # second click: popups close, windows come forward
-            existing[0].close() if name in ("start", "quick") else existing[0].present()
-            return
+            existing[0].close() if name in ("start", "quick") else existing[0].present_with_time(Gdk.CURRENT_TIME)
+            if words and hasattr(existing[0], "go"):
+                existing[0].go(*words)
+            return 0
         install_css()
-        window = WINDOWS[name](app, *(argv[2:3] if name == "settings" else []))
+        window = WINDOWS[name](app, *words)
         window.show_all()
         window.present_with_time(Gdk.CURRENT_TIME)
-    app.connect("activate", activate)
-    return app.run([argv[0]])
+        return 0
+    app.connect("command-line", started)
+    return app.run([argv[0], *argv[2:{"settings": 3, "games": 4}.get(name, 2)]])
 
 
 if __name__ == "__main__":

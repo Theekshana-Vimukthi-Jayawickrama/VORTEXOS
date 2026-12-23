@@ -27,6 +27,7 @@ class Desktop(unittest.TestCase):
         windows = set(re.findall(r'"(\w+)": [A-Z]\w+', shell[shell.index("WINDOWS = {"):].split("}")[0]))
         self.assertGreaterEqual(windows, {"start", "quick", "settings", "tasks", "software",
                                           "updates", "recovery", "welcome"})
+        windows.add("games")                 # loaded from vortex_library_ui only when opened
         used = set()
         for path in list((FS / "usr/share/applications").glob("*.desktop")) + [
                 FS / "etc/X11/icewm/keys", FS / "etc/X11/icewm/toolbar"]:

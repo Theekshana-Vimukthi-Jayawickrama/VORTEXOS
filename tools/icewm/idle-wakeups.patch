@@ -1,0 +1,24 @@
+Description: Stop the taskbar from waking the processor 60 times a second
+ YWMApp::handleIdle() calls TaskBar::relayoutNow() after every pass of the main
+ loop, and that always called TaskPane::relayout(), which starts a 15 ms timer.
+ The timer ends the wait, the loop goes idle and the timer starts again.
+ Only start it when a new layout is really needed.
+ Measured on 23 Dec 2026 in an idle VM: 62 wakeups/s and 1.3% of a processor
+ before, 1 wakeup/s and 0.15% after.
+Author: Vortex OS
+--- a/src/atasks.h
++++ b/src/atasks.h
+@@ -133,3 +133,4 @@
+ 
+     void relayout(bool force = false);
++    void relayoutPending() { if (fNeedRelayout && !fRelayoutTimer) relayout(); }
+     void relayoutNow(bool force = false);
+--- a/src/wmtaskbar.cc
++++ b/src/wmtaskbar.cc
+@@ -673,5 +673,5 @@
+     }
+     if (taskPane())
+-        taskPane()->relayout();
++        taskPane()->relayoutPending();
+     if (fButtonUpdate) {
+         fButtonUpdate = false;

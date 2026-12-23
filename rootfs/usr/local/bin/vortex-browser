@@ -1,0 +1,10 @@
+#!/bin/sh
+# Open the default web browser in the background slice, so games come first.
+app=$(/usr/bin/xdg-settings get default-web-browser 2>/dev/null) || app=
+case "$app" in
+    google-chrome.desktop) set -- /usr/bin/google-chrome-stable "$@" ;;
+    chromium.desktop) set -- /usr/bin/chromium "$@" ;;
+    *) set -- /usr/bin/firefox-esr "$@" ;;
+esac
+[ -x "$1" ] || { shift; set -- /usr/bin/firefox-esr "$@"; }
+exec /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- "$@"

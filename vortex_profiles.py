@@ -27,7 +27,10 @@ RENDERERS = ("auto", "dxvk", "wined3d", "vkd3d-proton", "native-vulkan",
              "native-opengl")
 APIS = ("unknown", "directdraw", "dx8", "dx9", "dx10", "dx11", "dx12",
         "vulkan", "opengl")
+RUNNERS = ("auto", "proton", "wine")
 DEFAULT_SETTINGS = {
+    "runner": "auto",         # "proton" or the built-in "wine"; auto picks per game
+    "args": [],               # extra start options, one list item per word
     "renderer": "auto",       # manual override; "auto" = capability-aware
     "api": "unknown",         # graphics API the game uses, if known
     "fps_cap": None,          # None = uncapped, else 10..360
@@ -65,6 +68,11 @@ def validate_settings(updates):
             raise ValueError(f"Renderer must be one of {', '.join(RENDERERS)}.")
         if key == "api" and value not in APIS:
             raise ValueError(f"API must be one of {', '.join(APIS)}.")
+        if key == "runner" and value not in RUNNERS:
+            raise ValueError(f"Runner must be one of {', '.join(RUNNERS)}.")
+        if key == "args" and not (isinstance(value, list) and len(value) <= 40
+                                  and all(isinstance(v, str) and len(v) <= 300 for v in value)):
+            raise ValueError("Start options must be a short list of words.")
         if key == "fps_cap" and value is not None and (
                 isinstance(value, bool) or not isinstance(value, int)
                 or not 10 <= value <= 360):

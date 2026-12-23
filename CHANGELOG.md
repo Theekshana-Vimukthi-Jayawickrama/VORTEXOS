@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.6 (23 Dec 2026)
+
+**Games**
+- New Games window: one library for Steam, Epic, GOG, Lutris, the included games and Windows games
+  you add yourself, with covers, search, play time, settings, saves backup and logs.
+- Add a game folder, run a setup file (.exe or .msi), choose one program, or double-click a Windows program in Files.
+- Games reads the program file and finds 32/64-bit, the DirectX version, missing runtimes and known
+  anti-cheat. It offers the missing parts and adds them to that game only.
+- Proton without Steam (umu-launcher): DirectX 12 now works for your own games. Downloaded once, when
+  you agree.
+- Gaming Mode compresses idle memory of background apps when a game is short of memory.
+- Controllers are listed in Settings, with a test window.
+
+**Apps**
+- Google Chrome in Software, from Google's signed source, updated through Updates.
+- Picture viewer, calculator, download manager, WebP/AVIF/HEIC pictures and RAR archives. Files open in the right app,
+  disc images (ISO) too.
+- Chinese, Japanese, Hindi, Bengali and Thai text is shown instead of boxes. Complete Asian fonts,
+  Korean included, are in Software.
+- Also in Software: phones and network folders, Transmission, Telegram, Zoom, Strawberry, Ludusavi, AntiMicroX, Piper, OpenRGB, LACT.
+
+**Less work in the background**
+- Fixed a bug in the IceWM window manager that woke the processor 62 times a second, all the time.
+- The driver check at every start no longer needs Python.
+- The EFI partition is mounted only while something uses it (new installations).
+
+**Fixed**
+- Gaming Mode could stay on after a Windows game, because a Wine helper kept it registered.
+- GameMode's library did not load inside Proton. Games are now registered by process id.
+- Opening a Settings page while Settings was already open did nothing.
+
 ## 0.5 (23 Dec 2026)
 
 **Install**

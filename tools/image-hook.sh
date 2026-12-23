@@ -7,7 +7,8 @@ for app in /usr/bin/pkexec /usr/sbin/modprobe /usr/local/lib/vortex/vortex-probe
         /usr/bin/systemd-run /usr/bin/systemctl /usr/bin/choom /usr/bin/wpctl \
         /usr/bin/pcmanfm /usr/bin/xsetroot /usr/bin/vulkaninfo /usr/bin/xterm \
         /usr/bin/calamares /usr/bin/picom /usr/bin/dunst /usr/bin/feh /usr/bin/scrot /usr/sbin/grub-install \
-        /usr/bin/os-prober /usr/bin/btrfs /usr/sbin/iw /usr/games/steam /usr/bin/flatpak; do
+        /usr/bin/ristretto /usr/bin/galculator /usr/bin/uget-gtk /usr/bin/jstest-gtk /usr/bin/unrar \
+        /usr/local/lib/vortex/umu-run /usr/bin/os-prober /usr/bin/btrfs /usr/sbin/iw /usr/games/steam /usr/bin/flatpak; do
     test -x "$app" || { echo "Missing $app"; exit 1; }
 done
 test -x /usr/games/minigalaxy
@@ -15,7 +16,7 @@ test -x /usr/bin/dxvk-setup
 test -x /usr/bin/mangohud
 # Optional (backports builds only): report, never fail the build.
 if test -x /usr/bin/gamescope; then echo "gamescope: present"; else echo "gamescope: absent (default trixie build)"; fi
-python3 -c 'import sys; sys.path.insert(0, "/usr/local/lib/vortex"); import vortex_launch, vortex_compat, vortex_library, vortex_profiles, vortex_boost, vortex_steam, vortex_system, vortex_recovery; import vortex_admin; vortex_admin.catalog()'
+python3 -c 'import sys; sys.path.insert(0, "/usr/local/lib/vortex"); import vortex_launch, vortex_compat, vortex_library, vortex_profiles, vortex_boost, vortex_steam, vortex_system, vortex_recovery; import vortex_admin; vortex_admin.catalog(); import vortex_games, vortex_exe'
 python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk'
 test -x /usr/lib/wine/wine
 test -x /usr/lib/wine/wine64
@@ -25,6 +26,7 @@ ln -sf /usr/local/lib/vortex/vortex_measure.py /usr/local/bin/vortex-measure
 ln -sf /usr/local/lib/vortex/vortex_compare.py /usr/local/bin/vortex-compare
 ln -sf /usr/local/lib/vortex/vortex_boost.py /usr/local/bin/vortex-boost
 ln -sf /usr/local/lib/vortex/vortex_boost.py /usr/local/bin/vortex-game
+ln -sf /usr/local/lib/vortex/vortex_games.py /usr/local/bin/vortex-play
 ln -sf /usr/local/lib/vortex/vortex_session.py /usr/local/bin/vortex-session
 ln -sf /usr/local/lib/vortex/vortex_session.py /usr/local/bin/vortex-effects
 ln -sf /usr/local/lib/vortex/vortex_shell.py /usr/local/bin/vortex-shell
@@ -36,6 +38,10 @@ getent group gamemode >/dev/null || groupadd --system gamemode
 ln -sf /usr/local/lib/vortex/vortex_gaming.py /usr/local/bin/vortex-gaming-report
 python3 -m compileall -q /usr/local/lib/vortex
 ln -sf /etc/firefox-esr/policies.json /usr/share/firefox-esr/distribution/policies.json
+
+dpkg-query -W -f='IceWM ${Version}\n' icewm | tee /dev/stderr | grep -q vortex1
+# Our apps are the defaults for these files; Debian's menus list them once.
+update-desktop-database -q /usr/share/applications 2>/dev/null || true
 
 # Services: see docs/SERVICES.md for the reason behind each line.
 systemctl enable vortex-drivers.service nftables.service earlyoom.service vortex-firefox-lowram.service \

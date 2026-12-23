@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs at every start, before the login screen. Almost every PC gets its drivers
+# from udev, so look with the shell only (no Python) and call the matcher just
+# when a graphics, network, sound or USB device still has none.
+/usr/sbin/modprobe -q ntsync 2>/dev/null || true    # faster Windows sync; Linux 6.14 or newer
+missing() {
+    for device in /sys/bus/pci/devices/*; do
+        [ -e "$device/driver" ] && continue
+        read -r class < "$device/class" || continue
+        case "$class" in 0x02*|0x03*|0x04*) return 0 ;; esac
+    done 2>/dev/null
+    for device in /sys/bus/usb/devices/*:*; do
+        [ -e "$device/modalias" ] && [ ! -e "$device/driver" ] && return 0
+    done
+    return 1
+}
+missing || exit 0
+/usr/bin/udevadm settle --timeout=8 || true         # udev may still be busy with them
+missing || exit 0
+exec /usr/local/lib/vortex/vortex-probe

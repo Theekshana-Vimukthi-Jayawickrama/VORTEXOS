@@ -71,10 +71,10 @@ class Gpu(unittest.TestCase):
         yes = lambda *a: True
         argv, env = boost.game_command(["--", "game", "a b"], {"DRI_PRIME": "0"},
                                        [("0x8086", "i915", True), ("0x1002", "amdgpu", False)], yes)
-        self.assertEqual(argv, ["/usr/games/gamemoderun", "game", "a b"])
+        self.assertEqual(argv, ["game", "a b"])
         self.assertEqual(env["DRI_PRIME"], "0")
         argv, _ = boost.game_command(["game"], {"VORTEX_OVERLAY": "1"}, [], yes)
-        self.assertEqual(argv[1], "/usr/bin/mangohud")
+        self.assertEqual(argv[0], "/usr/bin/mangohud")
         with self.assertRaises(ValueError):
             boost.game_command([], {}, [], yes)
 

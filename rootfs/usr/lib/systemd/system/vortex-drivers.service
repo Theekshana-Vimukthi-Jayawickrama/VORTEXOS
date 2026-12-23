@@ -7,7 +7,7 @@ ConditionKernelCommandLine=!vortex.no_drivers
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/lib/vortex/vortex-probe
+ExecStart=/usr/local/lib/vortex/vortex-boot-drivers
 TimeoutStartSec=25
 ProtectHome=true
 ProtectSystem=strict

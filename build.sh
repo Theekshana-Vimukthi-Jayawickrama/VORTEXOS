@@ -9,7 +9,7 @@
 set -eu
 src=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 cd "$src"
-version=0.5
+version=0.6
 check=false
 configure_only=false
 backports=false
@@ -33,7 +33,9 @@ if $check; then
 fi
 test "$(id -u)" = 0 || { echo 'Run as root in a disposable Debian 13 VM'; exit 1; }
 command -v lb >/dev/null
-dir=$(mktemp -d /var/tmp/vortex.XXXXXXXX)
+# VORTEX_TMP: build somewhere else, for example on a disk image mounted with
+# barrier=0, where dpkg does not wait for the disk after every package.
+dir=$(mktemp -d "${VORTEX_TMP:-/var/tmp}/vortex.XXXXXXXX")
 echo "Build directory: $dir"
 cd "$dir"
 # Optional: keep downloaded packages between builds (VORTEX_CACHE=/some/dir).
@@ -52,7 +54,7 @@ lb config --distribution trixie --architectures amd64 --binary-images iso-hybrid
     --bootappend-live "$live quiet" \
     --bootappend-live-failsafe "$live nomodeset" \
     --memtest none \
-    --iso-volume VORTEX_05 --iso-application "Vortex OS $version"
+    --iso-volume VORTEX_06 --iso-application "Vortex OS $version"
 printf '%s\n' "$packages" > config/package-lists/vortex.list.chroot
 if $backports; then
     # gamescope did not enter trixie main (RC bug 1104410); it exists
@@ -76,11 +78,25 @@ done
 install -Dm644 "$src/vortex.desktop" "$base/usr/share/applications/vortex.desktop"
 install -Dm644 "$src/firewall.conf" "$base/etc/nftables.conf"
 install -Dm644 "$src/zram-generator.conf" "$base/etc/systemd/zram-generator.conf"
+# umu runs Proton outside Steam (GPL-3.0, one Python file). Fixed version and checksum.
+umu=1.4.4
+umu_sum=eb590691841f7fad3fc3ad8fd5db4ccb87849fe7948e62b28ece7a4ee48cc851
+store=${VORTEX_CACHE:-$dir}
+umu_file="$store/umu-launcher-$umu-zipapp.tar"
+[ -s "$umu_file" ] || /usr/bin/python3 -c 'import sys, urllib.request as u; open(sys.argv[2], "wb").write(u.urlopen(sys.argv[1], timeout=60).read())' \
+    "https://github.com/Open-Wine-Components/umu-launcher/releases/download/$umu/umu-launcher-$umu-zipapp.tar" "$umu_file"
+echo "$umu_sum  $umu_file" | sha256sum -c -
+tar -xOf "$umu_file" umu/umu-run > "$base/usr/local/lib/vortex/umu-run"
+# IceWM with the fix for its constant wakeups (tools/icewm).
+debs="$store/vortex-debs"
+ls "$debs"/icewm_*vortex1_amd64.deb >/dev/null 2>&1 || sh "$src/tools/icewm/build.sh" "$debs"
+mkdir -p config/packages.chroot
+cp "$debs"/icewm*vortex1*.deb config/packages.chroot/
 chown -R 0:0 "$base"
 find "$base" -type d -exec chmod 755 {} +
 find "$base" -type f -exec chmod 644 {} +
 chmod 755 "$base/etc/X11/icewm/startup" "$base/etc/grub.d/41_vortex_recovery" \
-    "$base"/usr/local/bin/* "$base"/usr/local/lib/vortex/vortex-* \
+    "$base"/usr/local/bin/* "$base"/usr/local/lib/vortex/vortex-* "$base/usr/local/lib/vortex/umu-run" \
     "$base"/usr/local/lib/vortex/*.py
 mkdir -p config/hooks/live config/hooks/normal config/bootloaders
 # Building only: do not wait for the disk after every unpacked file. The image

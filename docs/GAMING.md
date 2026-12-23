@@ -51,7 +51,31 @@ the implementation is Wine/Proton/DXVK/VKD3D-Proton.
 - **2021–today:** DirectX 12 era. Needs VKD3D-Proton via Proton and a
   current Vulkan driver; check anti-cheat first.
 
-## How a launch is decided
+## The Games window (0.6)
+
+`vortex-shell games` shows one list from Steam, Heroic, Lutris, Minigalaxy, the included games and
+the programs the user added (`vortex_games.py`, `vortex_library_ui.py`). Nothing runs when it is closed.
+
+1. **Adding.** `vortex_exe.py` reads the Windows program file, never runs it, and finds bits, DirectX
+   version, engine, runtimes, anti-cheat and the icon. In a folder it ranks the programs and skips
+   uninstallers, crash reporters and redistributables.
+2. **Installing.** A setup file (`.exe` or `.msi`) runs in a new private Windows folder. The game that appears there is
+   offered for the library and stays with that folder, whatever name it gets.
+3. **Choosing a runner.** Automatic takes Proton when it is downloaded and the PC has hardware
+   Vulkan, else Wine. A DirectX 12 game asks to download Proton. The user can force either one.
+4. **Missing parts.** Runtimes that the program needs and does not bring are offered before the first
+   start and added with winetricks to that game's folder only. Proton brings most of them itself.
+5. **Running.** `vortex-play KEY` runs in its own unit in the protected `vortex-game.slice`, writes a
+   log and the play time, and waits until the last program of the game has ended, so launchers work.
+   A game that stops at once opens Games again with the reason.
+
+Proton comes from [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (GPL-3.0),
+included in a fixed, checksummed version. It downloads UMU-Proton and Valve's runtime (about 900 MB
+to download, 2.1 GB on disk) once for all games, only after the user agrees.
+
+## How the older Vortex Play window decides a launch
+
+The command `vortex` still opens it; it is no longer in the menus.
 
 1. `vortex_gaming.scan()` detects Wine, Vulkan/OpenGL, drivers, DXVK,
    VKD3D-Proton, Steam/Proton/GE-Proton, Lutris, Heroic, Minigalaxy,

@@ -171,3 +171,15 @@ lists for the corresponding administrator operations.
 Removed by the installer on a real disk: live-boot, live-config, Calamares and
 the live polkit rule. Turned back on: `fstrim.timer`, `dpkg-db-backup.timer`,
 `logrotate.timer`.
+
+## 0.6 image files
+
+| File | Role |
+|---|---|
+| `vortex-boot-drivers` | runs at every start in place of the Python probe; calls it only when a device has no driver |
+| `70-vortex-ntsync.rules` | lets games use the kernel's `ntsync` device where the kernel has it |
+| `google-chrome.sources`, `google-linux.asc` | Google's signed package source; copied into place only when the user installs Chrome |
+| `mimeapps.list` | which app opens which file on a new account |
+| `vortex-exe.desktop` | a double-clicked Windows program opens in Games |
+| `vortex-browser` | taskbar button for the user's default browser, in the background slice |
+| `ristretto.xml`, `galculator.conf` | picture viewer without a thumbnail service; readable calculator colours |
