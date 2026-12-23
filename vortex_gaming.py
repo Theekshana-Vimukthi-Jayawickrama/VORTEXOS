@@ -444,6 +444,10 @@ def scan(runner=subprocess.run, which=shutil.which, env=None, home=None,
               ("usr/games/minigalaxy", "usr/bin/minigalaxy")),
         "minigalaxy not found"))
     components.append(_simple(
+        "winetricks", "winetricks (runtime helper)",
+        _tool(which, ("winetricks",), root, ("usr/bin/winetricks",)),
+        "winetricks not found; only needed if a game misses a runtime"))
+    components.append(_simple(
         "gamemode", "GameMode",
         _tool(which, ("gamemoderun", "gamemoded"), root,
               ("usr/games/gamemoderun", "usr/bin/gamemoderun")),

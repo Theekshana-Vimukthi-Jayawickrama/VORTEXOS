@@ -35,7 +35,11 @@ GAMING_CPU_WEIGHT = 10
 # Raising oom_score_adj needs no privilege. Games keep the user-service default
 # (200 on Debian 13, measured), so background apps normally score far higher.
 BACKGROUND_OOM_SCORE = 900
-PASS_ENV = ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "MANGOHUD_CONFIG", "LANG", "WINEPREFIX")
+# Must cover vortex_launch.ENV_KEYS: without these, systemd-run would
+# drop the renderer/overlay environment before it reaches the game.
+PASS_ENV = ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "LANG", "WINEPREFIX",
+            "WINEDLLOVERRIDES", "WINEDEBUG", "DXVK_FRAME_RATE",
+            "DXVK_LOG_LEVEL", "MANGOHUD", "MANGOHUD_CONFIG")
 RUNNING_STATES = ("active", "activating", "reloading", "deactivating")
 # User-visible launcher modes. Internal identifiers are stable and separate
 # from the exact display names, so labels can change without changing logic.
@@ -359,6 +363,56 @@ def start(name, args, env=None, user_manager=False, popen=subprocess.Popen):
     return popen(final, env=env, **options)
 
 
+def windows_launch_spec(path, settings=None, mode=MODE_GAMING,
+                        overlay=False, prefix=None):
+    """Concrete launch for a Windows game: profile + capability scan.
+
+    Lazy imports and an on-demand scan only, at the moment the user
+    asks to launch. A failed scan never blocks the launch; the plan
+    then falls back to the safe WineD3D defaults.
+    """
+    import vortex_launch
+    settings = dict(settings or {})
+    if overlay:
+        settings["overlay"] = True
+    try:
+        import vortex_gaming
+        report = vortex_gaming.scan()
+    except Exception:  # detection must never stop the launcher
+        report = None
+    return vortex_launch.exe_launch(path, settings, report,
+                                    mode=normalize_mode(mode),
+                                    prefix=prefix)
+
+
+def library_entry_label(entry):
+    """One-line label for a detected library game in the picker."""
+    title = str(getattr(entry, "title", "") or "Game")
+    source = str(getattr(entry, "source", "") or "unknown")
+    return f"{title}  ·  {source}"
+
+
+def library_launch_spec(entry, mode=MODE_GAMING, overlay=False):
+    """Concrete launch for one detected library game.
+
+    Same rules as windows_launch_spec: lazy imports, an on-demand scan
+    only when the user asks, and a failed scan never blocks the launch.
+    The caller runs spec.argv directly (no game slice): Steam, Lutris
+    and `gio launch` all hand off to another process and exit, so a
+    transient game service would end on handoff and restore Gaming
+    Mode while the game is still starting.
+    """
+    import vortex_launch
+    try:
+        import vortex_gaming
+        report = vortex_gaming.scan()
+    except Exception:  # detection must never stop the launcher
+        report = None
+    return vortex_launch.library_launch(
+        entry, {"overlay": bool(overlay)}, report,
+        mode=normalize_mode(mode))
+
+
 def network_icon(popen=subprocess.Popen, running=process_running):
     """Start the Wi-Fi / network tray icon on demand. Returns True if started."""
     if running("nm-applet") or not os.access(NM_APPLET, os.X_OK):
@@ -447,6 +501,7 @@ def main(session=False):
         languages.add_radiobutton(label=name, value=i, variable=language, command=lambda: refresh())
     mode = MODE_GAME_STREAMING if obs_running() else MODE_GAMING
     game = studio = None
+    selected_profile = None  # vortex_profiles.GameProfile, if chosen
     def label(text, size=11, color=ui.TEXT):
         item = tk.Label(root, text=text, fg=color, bg=bg, font=("DejaVu Sans", size))
         item.pack(anchor="w", pady=2)
@@ -561,6 +616,113 @@ def main(session=False):
             return
         messagebox.showinfo("Gaming capability report", text)
     library.add_command(label="Gaming capability report…", command=gaming_report)
+    def game_library():
+        # Lazy import: manifests are read only when asked, never indexed.
+        try:
+            import vortex_library
+            entries = vortex_library.scan_library()
+        except Exception as err:  # a failed scan must never break the launcher
+            messagebox.showerror("Game library", str(err))
+            return
+        if not entries:
+            messagebox.showinfo("Game library",
+                                vortex_library.format_library(entries))
+            return
+        view = tk.Toplevel(root)
+        view.title("My game library")
+        view.transient(root)
+        tk.Label(view, text="Installed games found on this PC. "
+                            "Pick one and press Launch.",
+                 padx=12, pady=8).pack(anchor="w")
+        picker = tk.Listbox(view, width=64, height=min(14, len(entries)),
+                            exportselection=False)
+        for entry in entries:
+            picker.insert("end", library_entry_label(entry))
+        picker.selection_set(0)
+        picker.pack(fill="both", expand=True, padx=12)
+        def launch_selected(_event=None):
+            chosen = picker.curselection()
+            if not chosen:
+                return
+            entry = entries[chosen[0]]
+            if playing():
+                messagebox.showinfo("Game running",
+                                    "Close your current game first.",
+                                    parent=view)
+                return
+            import vortex_launch
+            try:
+                spec = library_launch_spec(entry, mode, overlay.get())
+            except Exception as err:  # planning must never break launch
+                messagebox.showerror("Cannot open game", str(err),
+                                     parent=view)
+                return
+            if not spec.launchable:
+                messagebox.showinfo("Cannot open game",
+                                    vortex_launch.format_spec(spec),
+                                    parent=view)
+                return
+            if not messagebox.askyesno(
+                    "Launch game?",
+                    f"{library_entry_label(entry)}\n\n"
+                    f"{vortex_launch.format_spec(spec)}",
+                    parent=view):
+                return
+            env = dict(os.environ)
+            env.update(spec.env)
+            if "/usr/bin/mangohud" in spec.argv or \
+                    "--mangoapp" in spec.argv:
+                config = "fps,frametime,cpu_temp,gpu_temp,ram"
+                if env.get("MANGOHUD_CONFIG"):
+                    config += "," + env["MANGOHUD_CONFIG"]
+                env["MANGOHUD_CONFIG"] = config
+            try:
+                # Direct launch, no game slice: Steam/Lutris/gio hand
+                # off to another process and exit (see
+                # library_launch_spec), so the launcher stays open and
+                # the client keeps control of its game.
+                subprocess.Popen(spec.argv, env=env)
+            except OSError as err:
+                messagebox.showerror("Launch failed", str(err),
+                                     parent=view)
+                return
+            view.destroy()
+            root.iconify()
+        picker.bind("<Double-Button-1>", launch_selected)
+        buttons = tk.Frame(view)
+        buttons.pack(fill="x", padx=12, pady=8)
+        tk.Button(buttons, text="Launch", command=launch_selected).pack(
+            side="left")
+        tk.Button(buttons, text="Close", command=view.destroy).pack(
+            side="right")
+    library.add_command(label="My game library…", command=game_library)
+
+    def game_profile():
+        nonlocal selected_profile
+        # Per-game isolated Wine prefix, created lazily on request. The
+        # shared VortexWine prefix and its saves are never touched.
+        from tkinter import simpledialog
+        title = simpledialog.askstring("Game profile", "Game title:")
+        if not title:
+            return
+        folder = filedialog.askdirectory(
+            title="Storage folder for game profiles (trusted Linux drive)")
+        if not folder:
+            return
+        try:
+            import vortex_profiles
+            profile = vortex_profiles.ensure_profile(folder, title)
+        except Exception as err:
+            messagebox.showerror("Game profile", str(err))
+            return
+        selected_profile = profile
+        os.environ["WINEPREFIX"] = str(profile.prefix)
+        messagebox.showinfo("Game profile",
+            f"{profile.title} will use its own Wine prefix:\n{profile.prefix}\n"
+            "Its renderer/FPS/overlay/gamescope settings apply to the "
+            "next Windows game launch. Other games and the shared "
+            "VortexWine folder are untouched.")
+    library.add_command(label="Create/select game profile…", command=game_profile)
 
     def select_storage():
         if playing():
@@ -640,18 +802,42 @@ def main(session=False):
             return
         args = command(name, mode, os.access('/usr/games/gamemoderun', os.X_OK),
                        overlay.get())
+        launch_env = {}
         if name == "Windows game":
             path = demo or filedialog.askopenfilename(title="Select a trusted Windows game",
                                               filetypes=[("Windows game", "*.exe *.EXE")])
             if not path:
                 return
             try:
-                args.append(windows_game(path))
+                exe = windows_game(path)
             except (ValueError, OSError) as err:
                 messagebox.showerror("Cannot open game", str(err))
                 return
             import shutil
             prefix = Path(os.environ.get("WINEPREFIX", Path.home() / ".wine"))
+            # Selected per-game profile settings apply only while its
+            # prefix is the active one; otherwise safe defaults.
+            settings = {}
+            if selected_profile is not None and \
+                    str(selected_profile.prefix) == str(prefix):
+                settings = selected_profile.settings
+            root.config(cursor="watch")
+            root.update_idletasks()
+            try:
+                spec = windows_launch_spec(exe, settings, mode,
+                                           overlay.get(), str(prefix))
+            except Exception as err:  # planning must never break launch
+                messagebox.showerror("Cannot open game", str(err))
+                return
+            finally:
+                root.config(cursor="")
+            if not spec.launchable:
+                import vortex_launch
+                messagebox.showinfo("Cannot open game",
+                                    vortex_launch.format_spec(spec))
+                return
+            args = spec.argv
+            launch_env = spec.env
             try:
                 if not (prefix / "system.reg").is_file() and shutil.disk_usage(
                         prefix if prefix.is_dir() else prefix.parent).free < 1500 * 1024**2:
@@ -662,19 +848,26 @@ def main(session=False):
             except OSError as err:
                 messagebox.showerror("Wine storage", str(err))
                 return
+            import vortex_launch
             if not messagebox.askyesno("Run with Wine?",
-                    f"{args[-1]}\n\nOnly run games you trust. Wine can access your files. "
+                    f"{args[-1]}\n\n{vortex_launch.format_spec(spec)}\n\n"
+                    "Only run games you trust. Wine can access your files. "
                     "The first launch needs extra RAM and may take a minute. "
                     "Some games will not work."):
                 return
         env = dict(os.environ)
+        env.update(launch_env)
         if name in GAMES:
             root.config(cursor="watch")
             root.update_idletasks()
             audio_ready()  # at most 6 s; avoids a silent game on first sound
             root.config(cursor="")
-        if "/usr/bin/mangohud" in args:
-            env["MANGOHUD_CONFIG"] = "fps,frametime,cpu_temp,gpu_temp,ram"
+        if "/usr/bin/mangohud" in args or "--mangoapp" in args:
+            # Keep any fps_limit from the game profile, add the readout.
+            config = "fps,frametime,cpu_temp,gpu_temp,ram"
+            if env.get("MANGOHUD_CONFIG"):
+                config += "," + env["MANGOHUD_CONFIG"]
+            env["MANGOHUD_CONFIG"] = config
         try:
             child = start(name, args, env, user_manager)
         except OSError as err:

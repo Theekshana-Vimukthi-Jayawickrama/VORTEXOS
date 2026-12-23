@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.4 (in progress, not built yet)
+
+- Gaming capability scanner: on-demand, read-only detection of Wine,
+  Vulkan/OpenGL, drivers, DXVK, VKD3D-Proton, Steam/Proton/GE-Proton,
+  Lutris, Heroic, Minigalaxy, winetricks, GameMode, gamescope,
+  MangoHud, controller and audio. Nothing runs in the background.
+- Per-game isolated Wine profiles with renderer/API/FPS-cap/overlay/
+  gamescope/virtual-desktop settings; the shared VortexWine prefix is
+  never touched.
+- Renderer/runner selection with honest compatibility tiers
+  (native/likely/possible/unlikely/blocked). Kernel-level anti-cheat
+  games are reported blocked; there is no bypass and no Windows files
+  are copied.
+- Installed-game library detection from Steam/Lutris/Heroic/
+  Minigalaxy/native manifests, read-only and on demand, with a
+  launcher picker that shows the exact command and warnings before
+  launching. Library launches run directly (the store client or
+  `gio` hands off and exits, so no game-slice service is faked).
+- Launch integration: a Windows game launch now shows the plan first
+  and runs gamemoderun (GAMING only) → optional gamescope scaling →
+  optional MangoHud → Wine in the game's own prefix, with the
+  renderer environment passed into the game service. Fixed-resolution
+  old games get a Wine virtual desktop or gamescope scaling.
+- gamescope is not in Debian trixie main, so it is installed only in
+  `--backports` builds; default builds launch without it and say so.
+- Driver Manager and the static Vortex Glass UI (no live blur, no
+  compositor, no extra processes). GAMING / GAME STREAMING mode names;
+  AI MODEL TRAINING is not built yet.
+
 ## 0.3 gaming preview
 
 - Added three offline games, 32-bit and 64-bit Wine with Mesa, optional DXVK

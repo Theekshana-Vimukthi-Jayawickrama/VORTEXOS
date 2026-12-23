@@ -62,6 +62,38 @@ def check(root):
         text = dialog.call_args.args[1]
     assert text.startswith("Your PC: "), text
     print(text)
+    # Library picker: fake one Steam game, cancel once, then launch.
+    import vortex_launch
+    import vortex_library
+    entry = vortex_library.GameEntry(title="Fake Game", source="steam",
+                                     app_id="570")
+    spec = vortex_launch.LaunchSpec(
+        title="Fake Game", source="steam",
+        argv=["/usr/games/steam", "-applaunch", "570"])
+    tools_menu = root.nametowidget(top_menu.entrycget("Game tools", "menu"))
+    library_index = next(
+        i for i in range(tools_menu.index("end") + 1)
+        if tools_menu.entrycget(i, "label") == "My game library…")
+    with patch("vortex_library.scan_library", return_value=[entry]):
+        tools_menu.invoke(library_index)
+    root.update()
+    picker = next(w for w in children(root) if isinstance(w, tk.Listbox))
+    assert picker.get(0) == "Fake Game  ·  steam", picker.get(0)
+    launch_button = next(w for w in children(root)
+                         if isinstance(w, tk.Button)
+                         and w.cget("text") == "Launch")
+    with patch("vortex.library_launch_spec", return_value=spec), \
+            patch("tkinter.messagebox.askyesno", return_value=False), \
+            patch("vortex.subprocess.Popen") as popen:
+        launch_button.invoke()
+        popen.assert_not_called()  # user cancelled: nothing launched
+    with patch("vortex.library_launch_spec", return_value=spec), \
+            patch("tkinter.messagebox.askyesno", return_value=True), \
+            patch("vortex.subprocess.Popen") as popen:
+        launch_button.invoke()
+        assert popen.call_args.args[0] == spec.argv, popen.call_args
+    root.update()
+    assert not [w for w in children(root) if isinstance(w, tk.Listbox)]
     print(f"Launcher resident memory (VmRSS) under Xvfb: {rss_mib():.1f} MiB")
     root.destroy()
     print("UI smoke test passed")

@@ -177,6 +177,21 @@ class Build(unittest.TestCase):
         self.assertIn("systemctl --global disable pipewire.service pipewire-pulse.service filter-chain.service", build)
         self.assertIn("systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service", build)
 
+    def test_every_module_is_installed_in_image(self):
+        # A module the launcher imports but build.sh forgets would
+        # break only on the ISO, never in these tests.
+        build = text("build.sh")
+        for module in ROOT.glob("vortex*.py"):
+            self.assertIn(f'install -Dm644 "$src/{module.name}"', build,
+                          module.name)
+            self.assertIn(f"/usr/local/lib/vortex/{module.name}", build,
+                          module.name)
+
+    def test_build_install_sources_exist(self):
+        for source in re.findall(r'install -Dm644 "\$src/([^"]+)"',
+                                 text("build.sh")):
+            self.assertTrue((ROOT / source).is_file(), source)
+
     def test_every_rootfs_file_is_documented(self):
         services = text("docs/SERVICES.md") + text("docs/ARCHITECTURE.md")
         for path in FS.rglob("*"):

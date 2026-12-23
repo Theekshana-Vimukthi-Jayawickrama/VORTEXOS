@@ -216,6 +216,30 @@ class Slices(unittest.TestCase):
         self.assertIn("close_launcher", settings)
         self.assertEqual(vortex.profile_settings({"profile": "High"})["mangohud"], True)
 
+    def test_library_entry_label(self):
+        import vortex_library
+        entry = vortex_library.GameEntry(title="Dota 2", source="steam",
+                                         app_id="570")
+        self.assertEqual(vortex.library_entry_label(entry),
+                         "Dota 2  ·  steam")
+
+    def test_library_launch_spec_survives_failed_scan(self):
+        # A failed capability scan must never block a library launch;
+        # the spec then uses the safe defaults (here: Epic stays
+        # non-launchable with the open-Heroic warning, no exception).
+        import vortex_library
+        entry = vortex_library.GameEntry(title="Game", source="epic")
+        with patch("vortex_gaming.scan", side_effect=RuntimeError("x")):
+            spec = vortex.library_launch_spec(entry, vortex.MODE_GAMING)
+        self.assertFalse(spec.launchable)
+        self.assertIn("Heroic", spec.warnings[0])
+
+    def test_library_launch_spec_rejects_unknown_mode(self):
+        import vortex_library
+        entry = vortex_library.GameEntry(title="Game", source="epic")
+        with self.assertRaises(ValueError):
+            vortex.library_launch_spec(entry, "training")
+
 
 if __name__ == "__main__":
     unittest.main()

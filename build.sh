@@ -58,9 +58,14 @@ lb config --distribution trixie --architectures amd64 --binary-images iso-hybrid
     --iso-volume VORTEX_04 --iso-application "Vortex OS $version"
 printf '%s\n' "$packages" > config/package-lists/vortex.list.chroot
 if $backports; then
+    # gamescope did not enter trixie main (RC bug 1104410); it exists
+    # in trixie-backports only, so it must never go in packages.list
+    # or the default ISO build would fail to find it. The launcher
+    # degrades gracefully when gamescope is absent.
+    echo gamescope >> config/package-lists/vortex.list.chroot
     # Only these packages come from backports; everything else stays on stable.
     cat > config/archives/vortex-backports.pref.chroot <<'PREF'
-Package: linux-image-* linux-headers-* linux-kbuild-* firmware-* mesa-* libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 libdrm* libllvm* mesa-vulkan-drivers
+Package: linux-image-* linux-headers-* linux-kbuild-* firmware-* mesa-* libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 libdrm* libllvm* mesa-vulkan-drivers gamescope
 Pin: release n=trixie-backports
 Pin-Priority: 990
 PREF
@@ -74,6 +79,10 @@ install -Dm644 "$src/vortex_hw.py" "$base/usr/local/lib/vortex/vortex_hw.py"
 install -Dm644 "$src/vortex_ui.py" "$base/usr/local/lib/vortex/vortex_ui.py"
 install -Dm644 "$src/vortex_measure.py" "$base/usr/local/lib/vortex/vortex_measure.py"
 install -Dm644 "$src/vortex_gaming.py" "$base/usr/local/lib/vortex/vortex_gaming.py"
+install -Dm644 "$src/vortex_profiles.py" "$base/usr/local/lib/vortex/vortex_profiles.py"
+install -Dm644 "$src/vortex_compat.py" "$base/usr/local/lib/vortex/vortex_compat.py"
+install -Dm644 "$src/vortex_library.py" "$base/usr/local/lib/vortex/vortex_library.py"
+install -Dm644 "$src/vortex_launch.py" "$base/usr/local/lib/vortex/vortex_launch.py"
 install -Dm644 "$src/vortex.desktop" "$base/usr/share/applications/vortex.desktop"
 install -Dm644 "$src/firewall.conf" "$base/etc/nftables.conf"
 install -Dm644 "$src/zram-generator.conf" "$base/etc/systemd/zram-generator.conf"
@@ -97,6 +106,10 @@ for app in /usr/bin/pkexec /usr/sbin/modprobe /usr/local/lib/vortex/vortex-probe
 done
 test -x /usr/games/minigalaxy
 test -x /usr/bin/dxvk-setup
+test -x /usr/bin/mangohud
+# Optional (backports builds only): report, never fail the build.
+if test -x /usr/bin/gamescope; then echo "gamescope: present"; else echo "gamescope: absent (default trixie build)"; fi
+python3 -c 'import sys; sys.path.insert(0, "/usr/local/lib/vortex"); import vortex_launch, vortex_compat, vortex_library, vortex_profiles'
 test -x /usr/lib/wine/wine
 test -x /usr/lib/wine/wine64
 python3 -c 'import tkinter'
