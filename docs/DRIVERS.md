@@ -1,4 +1,4 @@
-# Vortex OS v0.2 drivers and kernels
+# Vortex OS drivers and kernels
 
 ## Default: Debian 13 stable
 
@@ -35,28 +35,36 @@ Use it for hardware newer than the stable kernel: very recent Intel and AMD
 CPUs and GPUs, Wi-Fi 7 cards. Backports get security fixes less
 predictably than stable, so the default ISO does not use it.
 
+## The Drivers window
+
+Start → Drivers lists the parts of the PC as Working, Basic driver, Can be turned
+on, Needs a download or No driver found, and offers one button for the fix.
+Nothing is downloaded or changed before you agree. Every change makes a restore
+point first, so a driver that breaks the screen can be undone from the boot menu.
+
 ## NVIDIA
 
-| GPU generation | Driver | v0.2 status |
-|---|---|---|
-| GeForce 8000 to GTX 700 (Tesla, Fermi, Kepler) | Nouveau (open, in the kernel) | Included. Proprietary 340/390/470 drivers are no longer supported by NVIDIA. |
-| GTX 900 and 10-series (Maxwell, Pascal), Volta | Proprietary **580** branch | Not in the ISO. Planned optional step. NVIDIA dropped these GPUs from the 590+ drivers. Nouveau works but is slow because these cards cannot be reclocked. |
-| GTX 16-series and RTX (Turing and newer) | Current proprietary driver, or Nouveau + NVK (Mesa) | Nouveau/NVK included. Proprietary driver: planned optional step. |
+| GPU generation | What to use |
+|---|---|
+| GeForce 8000 to GTX 700 (Tesla, Fermi, Kepler) | Nouveau, included. NVIDIA no longer supports its own drivers for these. |
+| GTX 900, 10, 16 series, RTX 20, 30, 40 | **Install NVIDIA driver** in Drivers: Debian 13's 550 branch. |
+| RTX 50 series | Newer than Debian 13's driver. Nouveau only for now. |
 
-Proprietary NVIDIA drivers stay out of the default ISO because they are
-non-free, must be built for each kernel (DKMS), and a wrong branch can leave
-a black screen. Planned for a later version:
+The button asks Debian's `nvidia-detect` which driver fits, then installs the
+driver, its Vulkan part, the 32-bit libraries Steam and older games need, the
+NVENC video encoder and the control panel. The kernel module is built on the PC.
+On laptops with two graphics chips, games started from Vortex use the NVIDIA one.
 
-1. Detect the PCI ID and map it to a driver branch (580 for Maxwell/Pascal/
-   Volta, current for Turing+).
-2. Install `nvidia-driver` from Debian non-free (or backports for newer
-   branches) only after the user agrees, on an installed system.
-3. Keep Nouveau as the fallback and the safe-graphics entry as recovery.
+**Secure Boot must be off** for NVIDIA's driver: the module built on your PC is not
+signed by a key the firmware knows. The button checks this and says so.
+
+Checked so far: driver 550.163.01 installs and its modules build against the
+release kernel in a Debian 13 test tree, with the 64-bit and 32-bit Vulkan files in
+place. It has **not run on a real NVIDIA card yet**.
 
 ## Safe graphics boot entry
 
-The boot menu has a second entry, labelled by live-build as **"fail-safe
-mode"**. In Vortex it boots with `nomodeset`: the kernel GPU drivers do not
+The USB boot menu has a second entry, **Start Vortex OS (safe graphics)**. It boots with `nomodeset`: the kernel GPU drivers do not
 take over the display, and Xorg falls back to the firmware framebuffer
 (`fbdev`/`vesa` or `simpledrm`). Use it when the normal entry shows a black
 screen. Games will be slow in this mode; it is for recovery and for

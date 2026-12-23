@@ -1,8 +1,8 @@
 # VortexOS gaming support
 
 Goal: play as many games from 2005 to today as legally and technically
-possible on low-end PCs, using minimum resources. Exactly three modes
-exist — GAMING, GAME STREAMING, AI MODEL TRAINING — and gaming support
+possible on low-end PCs, using minimum resources. Gaming Mode is complete; streaming
+and AI training modes come later. Gaming support
 adds no always-running service: detection and decisions happen on
 demand, only when the user asks or launches a game.
 

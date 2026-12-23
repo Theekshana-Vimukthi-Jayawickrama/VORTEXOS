@@ -921,7 +921,7 @@ def main(session=False):
     system.pack(fill="x")
     def drivers():
         try:
-            subprocess.Popen(["/usr/local/lib/vortex/vortex_drivers.py"])
+            subprocess.Popen(["/usr/local/bin/vortex-shell", "drivers"])
         except OSError as err:
             messagebox.showerror("Driver Manager", str(err))
     for title, action in (("System check", lambda: messagebox.showinfo("System check", report(hardware))),

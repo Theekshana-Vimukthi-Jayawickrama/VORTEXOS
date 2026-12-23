@@ -6,6 +6,12 @@
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/vortex/vortex_admin.py</annotate>
   </action>
+  <action id="org.vortex.drivers">
+    <description>Install drivers</description>
+    <message>Vortex OS needs your password to change drivers</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/vortex/vortex_drivers.py</annotate>
+  </action>
   <action id="org.vortex.netboost">
     <description>Turn Wi-Fi power saving off while a game runs</description>
     <message>Gaming Mode: Wi-Fi power saving</message>

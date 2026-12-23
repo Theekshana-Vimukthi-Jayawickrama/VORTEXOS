@@ -44,7 +44,7 @@ def check(root):
         assert buttons["System check"].cget("text") == vortex.translated("System check", lang)
     with patch("vortex.subprocess.Popen") as launch:
         buttons["Driver Manager"].invoke()
-        launch.assert_called_once_with(["/usr/local/lib/vortex/vortex_drivers.py"])
+        launch.assert_called_once_with(["/usr/local/bin/vortex-shell", "drivers"])
     obs = buttons["OBS Studio"]
     assert obs.cget("state") == "disabled"
     buttons["GAME STREAMING"].invoke()

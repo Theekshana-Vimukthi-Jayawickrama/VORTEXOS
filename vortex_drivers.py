@@ -271,129 +271,17 @@ def install(action, devices, run=subprocess.run):
         print("APT finished. Restart when ready, then check the driver again.")
 
 
-def interface():
-    import tkinter as tk
-    from tkinter import ttk, messagebox
-    from threading import Thread
-    from queue import Queue, Empty
-    root = tk.Tk()
-    root.title("Vortex  /  Driver Manager")
-    root.configure(bg="#101622", padx=14, pady=12)
-    root.geometry(f"{min(940,root.winfo_screenwidth()-48)}x{min(560,root.winfo_screenheight()-92)}")
-    is_live = live()
-    status = tk.StringVar()
-    events = Queue()
-    devices = []
-    controls = {}
-    def heading(title, size=11):
-        tk.Label(root, text=title, bg="#101622", fg="#69ebc6",
-                 font=("DejaVu Sans", size)).pack(anchor="w", pady=3)
-    heading("V O R T E X    /    DRIVERS")
-    heading(("Live USB   ·   Offline drivers only. Changes reset at reboot." if is_live else
-             "Installed system   ·   Package changes require administrator approval.")
-            + "   ·   Linux " + os.uname().release, 10)
-    columns = ("Device", "Hardware", "Driver", "Status")
-    frame = ttk.Frame(root)
-    frame.pack(fill="both", expand=True, pady=6)
-    tree = ttk.Treeview(frame, columns=columns, show="headings", height=8, selectmode="browse")
-    for col, width in zip(columns, (115, 320, 115, 175)):
-        tree.heading(col, text=col)
-        tree.column(col, width=width, minwidth=75)
-    scroll = ttk.Scrollbar(frame, command=tree.yview)
-    tree.configure(yscrollcommand=scroll.set)
-    scroll.pack(side="right", fill="y")
-    tree.pack(fill="both", expand=True)
-    info = tk.Text(root, height=5, wrap="word", bg="#1b263b", fg="white",
-                   padx=8, pady=6, relief="flat", font=("DejaVu Sans", 10))
-    info.pack(fill="x")
-    def show(text):
-        info.config(state="normal")
-        info.delete("1.0", "end")
-        info.insert("1.0", text)
-        info.config(state="disabled")
-    def details(*_):
-        if not tree.selection():
-            return
-        d = devices[int(tree.selection()[0])]
-        show(f"{d.name}  ·  {d.bus.upper()} {d.slot}  ·  ID {d.ident}\n"
-             f"Bound driver: {d.driver or 'none'}    Kernel matches: {', '.join(d.candidates) or '—'}\n"
-             f"Related firmware: {d.package or 'No separate package identified'}\n"
-             "A bound driver does not guarantee every feature works. No match? Try a newer kernel.")
-    tree.bind("<<TreeviewSelect>>", details)
-    def enable():
-        has_gpu = any(d.kind == "Graphics" and d.ident.startswith("10de:") for d in devices)
-        for key, control in controls.items():
-            allowed = (key == "scan" or (key == "activate" and any(d.load for d in devices))
-                       or (not is_live and key in ACTIONS and
-                           (key not in ("nvidia", "detect") or has_gpu)))
-            control.configure(state="normal" if allowed else "disabled")
-    def work(key):
-        try:
-            output = ""
-            ok = True
-            if key != "scan":
-                helper = [str(LIB / "vortex-probe")] if key == "activate" else [
-                    str(LIB / "vortex_drivers.py"), "--admin", key]
-                sys.path.insert(0, str(LIB))
-                import vortex_system
-                code, output = vortex_system.approve([*vortex_system.PKEXEC, *helper])
-                ok = code == 0
-                output = output.strip()[-1300:]
-            events.put((scan(), output, ok))
-        except Exception as exc:
-            events.put(([], str(exc), False))
-    def receive():
-        try:
-            rows, output, ok = events.get_nowait()
-        except Empty:
-            root.after(150, receive)
-            return
-        tree.delete(*tree.get_children())
-        devices[:] = rows
-        for index, d in enumerate(rows):
-            tree.insert("", "end", iid=str(index), values=(d.kind, d.name, d.driver or "—", d.status))
-        enable()
-        status.set(f"{len(rows)} devices    ·    {sum(bool(d.driver) for d in rows)} bound    ·    "
-                   f"{sum(bool(d.load) for d in rows)} offline matches")
-        if rows:
-            tree.selection_set("0")
-        if output or not ok:
-            (messagebox.showinfo if ok else messagebox.showerror)(
-                "Driver Manager", output or "Administrator authorization failed or was cancelled.")
-    def start(key):
-        if key != "scan":
-            if key == "activate":
-                summary = "Load local kernel drivers for unbound devices?\n" + ", ".join(
-                    sorted({d.load for d in devices if d.load}))
-            else:
-                summary = ACTIONS[key] + "?"
-                if key in ("online", "cached"):
-                    summary += "\n" + ", ".join(recommended(devices))
-                if key != "cached":
-                    summary += "\nThis downloads packages and dependencies."
-                if key in ("nvidia", "detect"):
-                    summary += "\nUses Debian non-free. Proprietary license terms may apply."
-                if key in ("nvidia", "newer"):
-                    summary += "\nKeep your previous kernel and recovery media available."
-            if not messagebox.askyesno("Confirm driver changes", summary):
-                return
-        for control in controls.values():
-            control.config(state="disabled")
-        status.set("Scanning hardware…" if key == "scan" else "Working… Please keep this window open.")
-        Thread(target=work, args=(key,), daemon=True).start()
-        root.after(150, receive)
-    tk.Label(root, textvariable=status, bg="#101622", fg="white").pack(anchor="w", pady=4)
-    for row in ((("scan","Rescan"), ("activate","Load offline drivers"), ("online","Install / update"),
-                 ("cached","Use APT cache")), (("newer","Newer kernel"), ("detect","NVIDIA check"),
-                                               ("nvidia","Install NVIDIA driver"))):
-        line = ttk.Frame(root)
-        line.pack(fill="x")
-        for key, title in row:
-            controls[key] = ttk.Button(line, text=title, command=lambda k=key: start(k))
-            controls[key].pack(side="left", fill="x", expand=True)
-    root.protocol("WM_DELETE_WINDOW", lambda: root.destroy() if not controls["scan"].instate(["disabled"]) else None)
-    start("scan")
-    root.mainloop()
+def plain_status(device, installed):
+    """(short words for people, whether it needs attention)."""
+    if device.load:
+        return "Can be turned on", True
+    if device.package and device.package not in installed:   # without it a driver may load but not work
+        return "Needs a download", True
+    if device.driver == "nouveau":
+        return "Basic driver", True
+    if device.driver:
+        return "Working", False
+    return "No driver found", True
 
 
 def main(args):
@@ -404,9 +292,9 @@ def main(args):
     elif len(args) == 2 and args[0] == "--admin" and os.geteuid() == 0:
         install(args[1], scan())
     elif not args and os.geteuid() != 0:
-        interface()
+        os.execv("/usr/local/bin/vortex-shell", ["vortex-shell", "drivers"])
     else:
-        raise ValueError("Open Driver Manager as a desktop user.")
+        raise ValueError("Open Drivers from the Start menu.")
 
 
 if __name__ == "__main__":

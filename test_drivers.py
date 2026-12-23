@@ -78,6 +78,13 @@ class DriverTests(unittest.TestCase):
         ids.write_text("10de  NVIDIA\n\t1b80  Card\n\t\t1234 5678  Board\nC 01  Mass storage\n")
         self.assertEqual(d.names(ids)["10de:1b80"], "Card")
 
+    def test_plain_status(self):
+        make = lambda driver="", package="", load="": d.Device("pci", "1", "Network", "1:1", "Card", driver, [], package, "", load)
+        self.assertEqual(d.plain_status(make("iwlwifi", "firmware-iwlwifi"), {"firmware-iwlwifi"}), ("Working", False))
+        self.assertEqual(d.plain_status(make("iwlwifi", "firmware-iwlwifi"), set())[0], "Needs a download")
+        self.assertEqual(d.plain_status(make(load="e1000e"), set())[0], "Can be turned on")
+        self.assertTrue(d.plain_status(make(), set())[1])
+
     def test_nvidia_gets_vulkan_and_32_bit_libraries(self):
         extras = d.nvidia_extras("nvidia-driver")
         for name in ("nvidia-vulkan-icd", "nvidia-vulkan-icd:i386", "nvidia-driver-libs:i386", "libnvidia-encode1"):

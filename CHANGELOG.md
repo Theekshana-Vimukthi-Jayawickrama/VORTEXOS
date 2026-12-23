@@ -1,6 +1,38 @@
 # Changelog
 
-## 0.4 (in progress, not built yet)
+## 0.5 (23 Dec 2026)
+
+**Install**
+- Graphical installer on the ISO: erase a disk or install next to Windows, on UEFI
+  and BIOS PCs. A boot menu lists both systems.
+- New look and friendly names for the USB boot menus.
+
+**Desktop**
+- Start menu with search, quick settings with notifications, Settings, Task Manager,
+  Software, Updates, Recovery, Drivers and Welcome. They run only while open.
+- Glass look with blur and animations on real graphics drivers; plain elsewhere.
+- Windows keyboard shortcuts and window snapping.
+
+**Gaming**
+- Gaming Mode for every game, through GameMode: stops desktop effects, pauses
+  notifications, keeps the screen on, lowers background apps and turns Wi-Fi power
+  saving off. All of it is undone when the game ends.
+- One switch adds Gaming Mode to every installed Steam game.
+- Drivers installs NVIDIA's driver with its Vulkan and 32-bit parts in one step.
+- `vortex-compare` compares recorded runs from Windows and Vortex and names a winner
+  only when the difference is larger than the noise.
+
+**Safety**
+- Restore points before every update and driver change, startable from the boot menu.
+- System changes go through fixed, password-protected actions.
+
+**Fixed while testing 0.5**
+- BIOS installs failed at the boot loader because the disk always got a GPT table.
+- The installed user was not an administrator, so updates asked for a root password.
+- GameMode could not switch the processor to full speed: the user lacked its group.
+- The password window could be missed on slow disks, which cancelled the action.
+
+## 0.4 (never released on its own; part of 0.5)
 
 - Gaming capability scanner: on-demand, read-only detection of Wine,
   Vulkan/OpenGL, drivers, DXVK, VKD3D-Proton, Steam/Proton/GE-Proton,
@@ -25,8 +57,7 @@
   old games get a Wine virtual desktop or gamescope scaling.
 - gamescope is not in Debian trixie main, so it is installed only in
   `--backports` builds; default builds launch without it and say so.
-- Driver Manager and the static Vortex Glass UI (no live blur, no
-  compositor, no extra processes). GAMING / GAME STREAMING mode names;
+- Driver Manager and the first, static Vortex Glass UI. GAMING / GAME STREAMING mode names;
   AI MODEL TRAINING is not built yet.
 
 ## 0.3 gaming preview

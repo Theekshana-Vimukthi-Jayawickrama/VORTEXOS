@@ -155,7 +155,7 @@ vortex-drivers.service runs vortex-probe once before the display manager.
 org.vortex.probe.policy permits the active local session to request that
 same fixed offline operation. No arguments, package actions or network access
 are delegated to this launcher. vortex-drivers.desktop opens the unprivileged
-manager. nvidia.sources and backports.sources are explicit opt-in APT source
+Drivers window. nvidia.sources and backports.sources are explicit opt-in APT source
 lists for the corresponding administrator operations.
 
 ## 0.5 image files

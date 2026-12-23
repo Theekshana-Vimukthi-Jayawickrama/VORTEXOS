@@ -41,6 +41,7 @@ window.popup:not(.glass) .panel { border-radius: 0; }
 .head { font-size: 14px; font-weight: 600; }
 .dim { color: #A4B7CB; font-size: 12px; }
 .accent { color: #69EBC6; }
+.warn { color: #FFC46B; }
 button { background: rgba(120,160,200,.13); color: #F1F6FF; border: 1px solid rgba(166,200,226,.18);
   border-radius: 9px; padding: 7px 15px; box-shadow: none; text-shadow: none;
   transition: background 120ms ease-out, border-color 120ms ease-out; }
@@ -558,8 +559,8 @@ class Settings(Window):
             import vortex
             return vortex.report(vortex.profile())
         in_background(work, lambda r: info.set_text(str(r)))
-        self.card(page, "Driver Manager", "Check hardware, firmware and graphics drivers.",
-                  button("Open", lambda: spawn([f"{LIB}/vortex_drivers.py"])))
+        self.card(page, "Drivers", "Check your graphics, sound and network.",
+                  button("Open", lambda: shell("drivers")))
         self.card(page, "Task Manager", "See what is using the processor and memory.",
                   button("Open", lambda: shell("tasks")))
 
@@ -705,7 +706,7 @@ class Settings(Window):
         self.card(page, "Steam games", "Use Gaming Mode for every installed Steam game. Close Steam first. Launch "
                   "options you set yourself are kept.", button("Turn on", self.steam))
         self.card(page, "Graphics drivers", "NVIDIA cards need NVIDIA's own driver for full speed.",
-                  button("Open", lambda: spawn([f"{LIB}/vortex_drivers.py"])))
+                  button("Open", lambda: shell("drivers")))
         report = label("Checking…", wrap=True)
         card = box(True, 6, "card")
         card.add(label("What this PC supports", "head"))
@@ -896,7 +897,7 @@ class AdminWindow(Window):
         self.spinner = Gtk.Spinner()
         return self.log_area
 
-    def admin(self, args, done):
+    def admin(self, args, done, command=ADMIN):
         self.set_deletable(False)
         self.body.set_sensitive(False)
         self.spinner.start()
@@ -914,7 +915,7 @@ class AdminWindow(Window):
             self.log.scroll_to_iter(buffer.get_end_iter(), 0, False, 0, 0)
             return False
         def work():
-            return system.approve(ADMIN + args, lambda text: GLib.idle_add(line, text))[0]
+            return system.approve([*command, *args], lambda text: GLib.idle_add(line, text))[0]
         def finish(code):
             self.set_deletable(True)
             self.body.set_sensitive(True)
@@ -1043,6 +1044,94 @@ class Updates(AdminWindow):
                 self, "Updated", "Restart when it suits you to use the new versions.")))
 
 
+class Drivers(AdminWindow):
+    """What works, what does not, and one button that fixes it."""
+    ADMIN = [*system.PKEXEC, f"{LIB}/vortex_drivers.py", "--admin"]
+
+    def __init__(self, app):
+        super().__init__(app, "Drivers", 740, 600)
+        root = box(True, 12, margin=22)
+        head = box(False, 10)
+        head.pack_start(label("Drivers", "title"), True, True, 0)
+        log = self.progress_area()
+        head.add(self.spinner)
+        root.add(head)
+        self.body = box(True, 10)
+        self.advice = box(True, 8, "card")
+        self.body.add(self.advice)
+        self.list = box(True, 10)
+        self.body.pack_start(scroller(self.list), True, True, 0)
+        more = Gtk.Expander(label="Something still does not work?")
+        extra = box(False, 8, margin=6)
+        extra.add(button("Check again", self.scan))
+        if not live():
+            extra.add(button("Get driver files", lambda: self.change("online", "Get driver files?",
+                             "Downloads the newest driver files from Debian for the parts in this PC.")))
+            extra.add(button("Try a newer system core", lambda: self.change("newer", "Try a newer system core?",
+                             "Helps with very new PCs. Your present one stays in the boot menu under "
+                             "Advanced options.")))
+        more.add(extra)
+        self.body.add(more)
+        root.pack_start(self.body, True, True, 0)
+        root.add(log)
+        self.add(root)
+        self.scan()
+
+    def scan(self):
+        self.spinner.start()
+        def work():
+            import vortex_boost
+            import vortex_drivers
+            installed = vortex_drivers.packages()
+            devices = vortex_drivers.scan()
+            return ([(d, *vortex_drivers.plain_status(d, installed)) for d in devices],
+                    system.graphics_advice(vortex_boost.gpus()))
+        in_background(work, self.list_devices)
+
+    def list_devices(self, result):
+        self.spinner.stop()
+        for area in (self.list, self.advice):
+            for old in area.get_children():
+                old.destroy()
+        if isinstance(result, Exception):
+            self.advice.add(label("The hardware check failed: " + str(result), wrap=True))
+            self.advice.show_all()
+            return
+        devices, (needed, advice) = result
+        nvidia = needed and "NVIDIA" in advice
+        self.advice.add(label("Graphics", "head"))
+        self.advice.add(label("NVIDIA's own driver gives full speed. Install Vortex OS to a disk first."
+                              if nvidia and live() else advice, "dim", wrap=True))
+        if nvidia and not live():
+            self.advice.add(button("Install NVIDIA driver", lambda: self.change("nvidia", "Install NVIDIA driver?",
+                            "Vortex makes a restore point, downloads the driver (a few hundred MB) and builds it. This takes "
+                            "a few minutes. NVIDIA's licence terms apply."), "suggested"))
+        if any(d.load for d, _w, _b in devices):
+            self.advice.add(button("Turn on missing drivers", lambda: self.admin([], lambda _r: self.scan(),
+                            [*system.PKEXEC, f"{LIB}/vortex-probe"]), "suggested"))
+        elif not live() and any(words == "Needs a download" for _d, words, _b in devices):
+            self.advice.add(button("Download missing drivers", lambda: self.change("online", "Download drivers?",
+                            "They come from Debian."), "suggested"))
+        for device, words, attention in sorted(devices, key=lambda x: (not x[2], x[0].kind != "Graphics")):
+            row = box(False, 10, "row")
+            row.set_tooltip_text(f"Driver: {device.driver or 'none'}   ID: {device.ident}")
+            text = box(True, 0)
+            text.add(label({"Multimedia": "Sound", "Bus controller": "Mainboard"}.get(device.kind, device.kind)))
+            name = label(device.name, "dim")
+            name.set_ellipsize(3)
+            text.add(name)
+            row.pack_start(text, True, True, 0)
+            row.add(label(words, "accent" if not attention else "warn"))
+            self.list.add(row)
+        self.advice.show_all()
+        self.list.show_all()
+
+    def change(self, action, title, text):
+        if ask(self, title, text):
+            self.admin([action], lambda _r: (self.scan(), ask(self, "Restart now?", "The new driver starts after "
+                       "a restart.") and spawn(["/usr/bin/systemctl", "reboot"])), self.ADMIN)
+
+
 class Recovery(AdminWindow):
     def __init__(self, app):
         super().__init__(app, "Recovery", 700, 520)
@@ -1111,14 +1200,14 @@ class Welcome(Window):
                 ("Install Vortex OS", "Next to Windows or on its own disk. Back up your files first.", "Install",
                  lambda: spawn(["/usr/local/bin/vortex-install"]), ("suggested",)),
                 ("Check your hardware", "See whether your graphics, sound and network are ready.", "Check",
-                 lambda: spawn([f"{LIB}/vortex_drivers.py"]), ()))
+                 lambda: shell("drivers"), ()))
         else:
             root.add(label("Three quick steps and you are ready to play.", wrap=True))
             import vortex_boost
             needed, advice = system.graphics_advice(vortex_boost.gpus())
             choices = (
                 ("1. Graphics driver", advice, "Drivers",
-                 lambda: spawn([f"{LIB}/vortex_drivers.py"]), ("suggested",) if needed else ()),
+                 lambda: shell("drivers"), ("suggested",) if needed else ()),
                 ("2. Your games", "Open Steam, or add Epic and GOG with Heroic from Software.", "Software",
                  lambda: shell("software"), ()),
                 ("3. Updates", "Get the newest security fixes.", "Updates", lambda: shell("updates"), ()))
@@ -1137,7 +1226,7 @@ class Welcome(Window):
 
 
 WINDOWS = {"start": StartMenu, "quick": Quick, "settings": Settings, "tasks": Tasks, "software": Software,
-           "updates": Updates, "recovery": Recovery, "welcome": Welcome}
+           "updates": Updates, "drivers": Drivers, "recovery": Recovery, "welcome": Welcome}
 
 
 def main(argv):

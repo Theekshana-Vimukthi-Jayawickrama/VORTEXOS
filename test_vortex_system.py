@@ -43,6 +43,7 @@ class Logic(unittest.TestCase):
         self.assertEqual(system.graphics_advice([intel, nvidia]),
                          (False, "Your Intel and NVIDIA graphics driver is ready. Nothing to do."))
         self.assertTrue(system.graphics_advice([("0x1002", "", True)])[0])
+        self.assertEqual(system.graphics_advice([("0x1234", "bochs", True)])[1], "Your graphics driver is ready. Nothing to do.")
 
     def test_commands(self):
         game = system.command_for("/usr/games/neverball %f", "Game;ArcadeGame;")

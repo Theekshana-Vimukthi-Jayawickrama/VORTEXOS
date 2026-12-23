@@ -126,13 +126,12 @@ def graphics_advice(cards, names=None):
         return False, "No graphics card was detected."
     for vendor, driver, _boot in cards:
         if vendor == "0x10de" and driver != "nvidia":
-            return True, ("Your NVIDIA card runs on a basic driver. Install NVIDIA's driver for full speed: "
-                          "open Drivers and press Install NVIDIA driver.")
+            return True, ("Your NVIDIA card runs on a basic driver. Games need NVIDIA's own driver.")
     missing = [names.get(v, "Unknown") for v, driver, _boot in cards if not driver]
     if missing:
-        return True, f"No driver is running for your {missing[0]} graphics. Open Drivers to look for one."
-    found = " and ".join(dict.fromkeys(names.get(v, "your") for v, _d, _b in cards))
-    return False, f"Your {found} graphics driver is ready. Nothing to do."
+        return True, f"No driver is running for your {missing[0]} graphics."
+    found = " and ".join(dict.fromkeys(names[v] + " " for v, _d, _b in cards if v in names)).replace("  ", " ")
+    return False, f"Your {found}graphics driver is ready. Nothing to do."
 
 
 # --- applications -----------------------------------------------------------
