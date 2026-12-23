@@ -184,6 +184,16 @@ ACTIONS = {
 }
 
 
+def nvidia_extras(driver):
+    """What games need besides the driver. Debian only recommends these, and
+    Vortex installs no recommends: Vulkan (DXVK, Proton), the 32-bit libraries
+    (Steam and older games), the NVENC video encoder and the control panel."""
+    legacy = re.fullmatch(r"nvidia-(tesla-\d+)-driver", driver)
+    part = legacy[1] + "-" if legacy else ""
+    return [f"nvidia-{part}vulkan-icd", f"nvidia-{part}vulkan-icd:i386",
+            f"nvidia-{part}driver-libs:i386", f"libnvidia-{part}encode1", "nvidia-settings"]
+
+
 def nvidia_package(devices, check=subprocess.check_output):
     cards = [d.ident for d in devices if d.kind == "Graphics" and d.ident.startswith("10de:")]
     if not cards:
@@ -229,15 +239,19 @@ def install(action, devices, run=subprocess.run):
             raise ValueError("No NVIDIA GPU found.")
         targets = ["nvidia-detect"]
     elif action == "nvidia":
-        if "nvidia-detect" not in packages():
-            raise ValueError("Run NVIDIA check first.")
         if Path("/sys/firmware/efi").exists():
             flags = list(Path("/sys/firmware/efi/efivars").glob("SecureBoot-*"))
             if not flags or flags[0].read_bytes()[4:5] != b"\0":
-                raise ValueError("Secure Boot is on or unknown. Administrator key enrollment is required.")
+                raise ValueError("Secure Boot is on, and it blocks NVIDIA's driver. Turn Secure Boot off "
+                                 "in the PC's firmware settings (often F2 or Del at power-on), then try again.")
         if "bpo" in os.uname().release:
             raise ValueError("Backports kernel detected. Verify compatible DKMS packages manually.")
-        targets = [nvidia_package(devices), "linux-headers-" + os.uname().release,
+        if "nvidia-detect" not in packages():       # picks the right driver for the card
+            print("Checking which driver fits this card…", flush=True)
+            run(apt + ["-qq", "update"], check=True)
+            run(apt + ["-y", "-qq", "--no-remove", "--no-install-recommends", "install", "nvidia-detect"], check=True)
+        driver = nvidia_package(devices)
+        targets = [driver, *nvidia_extras(driver), "linux-headers-" + os.uname().release,
                    "linux-headers-amd64", "dkms"]
     if not targets:
         raise ValueError("No supported firmware package identified.")
@@ -322,11 +336,9 @@ def interface():
                     str(LIB / "vortex_drivers.py"), "--admin", key]
                 sys.path.insert(0, str(LIB))
                 import vortex_system
-                vortex_system.ensure_agent()
-                result = subprocess.run(["/usr/bin/pkexec", *helper], capture_output=True,
-                                        text=True, errors="replace")
-                ok = result.returncode == 0
-                output = (result.stdout + "\n" + result.stderr).strip()[-1300:]
+                code, output = vortex_system.approve([*vortex_system.PKEXEC, *helper])
+                ok = code == 0
+                output = output.strip()[-1300:]
             events.put((scan(), output, ok))
         except Exception as exc:
             events.put(([], str(exc), False))
@@ -373,7 +385,7 @@ def interface():
     tk.Label(root, textvariable=status, bg="#101622", fg="white").pack(anchor="w", pady=4)
     for row in ((("scan","Rescan"), ("activate","Load offline drivers"), ("online","Install / update"),
                  ("cached","Use APT cache")), (("newer","Newer kernel"), ("detect","NVIDIA check"),
-                                               ("nvidia","Install NVIDIA"))):
+                                               ("nvidia","Install NVIDIA driver"))):
         line = ttk.Frame(root)
         line.pack(fill="x")
         for key, title in row:

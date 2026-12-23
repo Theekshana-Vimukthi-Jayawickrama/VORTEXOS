@@ -78,6 +78,13 @@ class DriverTests(unittest.TestCase):
         ids.write_text("10de  NVIDIA\n\t1b80  Card\n\t\t1234 5678  Board\nC 01  Mass storage\n")
         self.assertEqual(d.names(ids)["10de:1b80"], "Card")
 
+    def test_nvidia_gets_vulkan_and_32_bit_libraries(self):
+        extras = d.nvidia_extras("nvidia-driver")
+        for name in ("nvidia-vulkan-icd", "nvidia-vulkan-icd:i386", "nvidia-driver-libs:i386", "libnvidia-encode1"):
+            self.assertIn(name, extras)
+        self.assertEqual(d.nvidia_extras("nvidia-open-driver"), extras)
+        self.assertIn("nvidia-tesla-535-vulkan-icd", d.nvidia_extras("nvidia-tesla-535-driver"))
+
     def test_nvidia(self):
         devices = self.scan(["nouveau"])
         for name in d.NVIDIA:
