@@ -1,0 +1,22 @@
+#!/bin/sh
+# Wi-Fi power saving adds latency. Gaming Mode turns it off and back on.
+# Only "on" and "off" exist; the devices come from the kernel.
+set -eu
+state=/run/vortex-wifi-powersave
+case "${1:-}" in
+    on)
+        : > "$state"
+        for path in /sys/class/net/*/wireless; do
+            dev=$(basename "$(dirname "$path")")
+            if /usr/sbin/iw dev "$dev" get power_save 2>/dev/null | grep -q ': on'; then
+                /usr/sbin/iw dev "$dev" set power_save off && echo "$dev" >> "$state"
+            fi
+        done ;;
+    off)
+        test -f "$state" || exit 0
+        while IFS= read -r dev; do
+            /usr/sbin/iw dev "$dev" set power_save on || true
+        done < "$state"
+        rm -f "$state" ;;
+    *) exit 2 ;;
+esac
