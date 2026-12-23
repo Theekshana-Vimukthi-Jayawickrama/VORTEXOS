@@ -54,6 +54,12 @@ class Admin(unittest.TestCase):
         self.assertLess(order.index("point"), order.index("dist-upgrade"))
         self.assertEqual(order[-1], "grub")
 
+    def test_progress_text_is_plain(self):
+        for argv, text in ((admin.APT + ["-qq", "update"], "Looking"), (admin.APT + ["-y", "dist-upgrade"], "updates"),
+                           (["/usr/bin/flatpak", "install", "x"], "installing"), (["/x"], "Working")):
+            self.assertIn(text, admin.describe(argv))
+            self.assertNotIn("/usr", admin.describe(argv))
+
     def test_upgrade_parser(self):
         text = ("Inst libc6 [2.41-12] (2.41-13 Debian:13.8/stable, Debian-Security:13/stable-security [amd64])\n"
                 "Inst newpkg (1.0 Debian:13.8/stable [amd64])\nConf libc6 (2.41-13 x)\n")

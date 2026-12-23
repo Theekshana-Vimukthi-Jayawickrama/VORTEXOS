@@ -97,6 +97,12 @@ class Installer(unittest.TestCase):
         for name in ("welcome", "partition", "mount", "unpackfs", "users", "bootloader"):
             self.assertTrue((FS / f"etc/calamares/modules/{name}.conf").is_file())
 
+    def test_first_user_is_administrator(self):
+        users = text("etc/calamares/modules/users.conf")
+        groups = re.search(r"^defaultGroups: \[(.*)\]", users, re.M)[1]
+        self.assertIn("sudo", [g.strip() for g in groups.split(",")])
+        self.assertIn("setRootPassword: false", users)
+
     def test_layout_matches_recovery(self):
         mount = text("etc/calamares/modules/mount.conf")
         self.assertIn("{ mountPoint: /, subvolume: /@ }", mount)

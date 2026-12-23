@@ -1,0 +1,18 @@
+/* Gives other GTK programs the Vortex colours. */
+@define-color theme_bg_color #101D30;
+@define-color theme_base_color #0A1320;
+@define-color theme_fg_color #F1F6FF;
+@define-color theme_selected_bg_color #2F6F6A;
+window, dialog, .background { background-color: #101D30; color: #F1F6FF; }
+menubar, toolbar, headerbar, .titlebar { background-image: none; background-color: #14233A; border-color: #1B2C44; }
+menu, .menu, .context-menu { background-color: #14233A; border: 1px solid #38556B; }
+menuitem:hover { background-color: #28435E; }
+.view, iconview, treeview.view, textview text { background-color: #0A1320; color: #E4EDF8; }
+.view:selected, iconview:selected, treeview.view:selected { background-color: #2F6F6A; color: #FFFFFF; }
+button { background-image: none; background-color: #1B2C44; border: 1px solid #38556B; border-radius: 8px;
+  color: #F1F6FF; box-shadow: none; text-shadow: none; }
+button:hover { background-color: #28435E; }
+entry { background-image: none; background-color: #0A1320; border: 1px solid #38556B; border-radius: 8px; color: #F1F6FF; }
+entry:focus { border-color: #69EBC6; box-shadow: none; }
+scrollbar, scrollbar trough { background-color: transparent; border: none; }
+scrollbar slider { background-color: #38556B; }

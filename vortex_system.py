@@ -5,6 +5,7 @@ import os
 import re
 import shlex
 import subprocess
+import time
 from pathlib import Path
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "vortex/settings.json"
@@ -54,12 +55,15 @@ def save_settings(changes, path=None):
 
 
 # --- password window ---------------------------------------------------------
-def ensure_agent(proc="/proc", popen=subprocess.Popen, wait=None):
+PKEXEC = ["/usr/bin/pkexec", "--disable-internal-agent"]
+NO_AGENT = ("No authentication agent found", "Interactive authentication required")
+
+
+def ensure_agent(proc="/proc", popen=subprocess.Popen):
     """Start the password window helper when a system change needs it.
 
     It uses 38 MiB, so it does not run all the time. Returns True if started.
     """
-    import time
     for entry in Path(proc).glob("[0-9]*/comm"):
         try:
             if entry.read_text().strip() == "lxpolkit" and entry.stat().st_uid == os.getuid():
@@ -71,18 +75,64 @@ def ensure_agent(proc="/proc", popen=subprocess.Popen, wait=None):
               stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError:
         return False
-    (wait or time.sleep)(1.2)       # it registers with polkit before pkexec asks
     return True
+
+
+def approve(argv, on_line=None, tries=60, popen=subprocess.Popen, sleep=time.sleep, agent=ensure_agent):
+    """Run a command that asks for the administrator password.
+
+    Returns (exit code, output). The password helper needs a moment to
+    register, longer on a slow disk, so "no agent" means try again.
+    """
+    agent()
+    for attempt in range(tries):
+        lines, waiting = [], False
+        process = popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                        text=True, errors="replace")
+        for line in process.stdout:
+            line = line.rstrip("\n")
+            if any(phrase in line for phrase in NO_AGENT):
+                waiting = True
+            if waiting:
+                continue
+            lines.append(line)
+            if on_line:
+                on_line(line)
+        code = process.wait()
+        if not waiting:
+            return code, "\n".join(lines)
+        sleep(0.5)
+    return 127, "The password window could not be opened."
 
 
 # --- desktop effects --------------------------------------------------------
 def effects_wanted(setting, profile, renderer):
-    """Glass effects need a real GPU. Weak PCs keep the plain desktop."""
+    """Glass effects need a real GPU. Weak PCs keep the plain desktop.
+
+    Software rendering never gets them, even if asked: it is slow, and in
+    tests windows then stayed one update behind.
+    """
     software = not renderer or any(n in renderer.lower() for n in
                                    ("llvmpipe", "softpipe", "swrast", "software"))
-    if setting == "off" or (software and setting != "on"):
+    if software and os.environ.get("VORTEX_TEST_EFFECTS") != "1":
         return False
-    return setting == "on" or profile in ("Low", "Mid", "High", "Laptop")
+    return setting == "on" or (setting == "auto" and profile in ("Low", "Mid", "High", "Laptop"))
+
+
+def graphics_advice(cards, names=None):
+    """(needs the user to act, one plain sentence) from vortex_boost.gpus()."""
+    names = names or {"0x10de": "NVIDIA", "0x1002": "AMD", "0x8086": "Intel"}
+    if not cards:
+        return False, "No graphics card was detected."
+    for vendor, driver, _boot in cards:
+        if vendor == "0x10de" and driver != "nvidia":
+            return True, ("Your NVIDIA card runs on a basic driver. Install NVIDIA's driver for full speed: "
+                          "open Drivers and press Install NVIDIA driver.")
+    missing = [names.get(v, "Unknown") for v, driver, _boot in cards if not driver]
+    if missing:
+        return True, f"No driver is running for your {missing[0]} graphics. Open Drivers to look for one."
+    found = " and ".join(dict.fromkeys(names.get(v, "your") for v, _d, _b in cards))
+    return False, f"Your {found} graphics driver is ready. Nothing to do."
 
 
 # --- applications -----------------------------------------------------------

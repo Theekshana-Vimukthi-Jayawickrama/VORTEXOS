@@ -34,7 +34,15 @@ class Logic(unittest.TestCase):
         self.assertFalse(want("auto", "Mid", "llvmpipe (LLVM 19)"))
         self.assertFalse(want("auto", "Ultra Lite", "Mesa Intel(R) HD"))
         self.assertFalse(want("off", "High", "AMD Radeon"))
-        self.assertTrue(want("on", "Legacy", "llvmpipe"))
+        self.assertTrue(want("on", "Legacy", "AMD Radeon HD 5450"))
+        self.assertFalse(want("on", "High", "llvmpipe"))
+
+    def test_graphics_advice(self):
+        intel, nouveau, nvidia = ("0x8086", "i915", True), ("0x10de", "nouveau", False), ("0x10de", "nvidia", False)
+        self.assertTrue(system.graphics_advice([intel, nouveau])[0])
+        self.assertEqual(system.graphics_advice([intel, nvidia]),
+                         (False, "Your Intel and NVIDIA graphics driver is ready. Nothing to do."))
+        self.assertTrue(system.graphics_advice([("0x1002", "", True)])[0])
 
     def test_commands(self):
         game = system.command_for("/usr/games/neverball %f", "Game;ArcadeGame;")
@@ -53,11 +61,27 @@ class Logic(unittest.TestCase):
             started = []
             run = lambda argv, **kw: started.append(argv)
             with unittest.mock.patch.object(system.os, "getuid", lambda: Path(tmp).stat().st_uid, create=True):
-                self.assertTrue(system.ensure_agent(tmp, run, lambda s: None))
+                self.assertTrue(system.ensure_agent(tmp, run))
                 (Path(tmp) / "9").mkdir()
                 (Path(tmp) / "9/comm").write_text("lxpolkit\n")
-                self.assertFalse(system.ensure_agent(tmp, run, lambda s: None))
+                self.assertFalse(system.ensure_agent(tmp, run))
         self.assertEqual(started, [["/usr/bin/lxpolkit"]])
+
+    def test_approve_waits_for_the_password_helper(self):
+        answers = [(127, ["Error executing command as another user: No authentication agent found.\n"])] * 2 + [
+            (0, ["working\n", "JSON {}\n"])]
+        calls, shown = [], []
+        def popen(argv, **_kw):
+            calls.append(argv)
+            code, lines = answers[len(calls) - 1]
+            return unittest.mock.Mock(stdout=lines, wait=lambda: code)
+        quick = dict(popen=popen, sleep=lambda s: None, agent=lambda: None)
+        self.assertEqual(system.approve(["x"], shown.append, **quick), (0, "working\nJSON {}"))
+        self.assertEqual((len(calls), shown), (3, ["working", "JSON {}"]))
+        # Cancelling is an answer: never ask twice.
+        calls.clear(); answers[:] = [(126, ["dismissed\n"])]
+        self.assertEqual(system.approve(["x"], **quick)[0], 126)
+        self.assertEqual(len(calls), 1)
 
     def test_search(self):
         self.assertTrue(system.matches("fire WEB", "Firefox", "Browse the web"))

@@ -48,8 +48,20 @@ def catalog(path=CATALOG):
     return items
 
 
+def describe(argv):
+    """What the user reads in the progress area."""
+    if "flatpak" in argv[0]:
+        words = {"remote-add": "Preparing Flathub", "install": "Downloading and installing",
+                 "uninstall": "Removing", "update": "Updating apps"}
+    else:
+        words = {"update": "Looking for the newest versions", "install": "Downloading and installing",
+                 "remove": "Removing", "dist-upgrade": "Downloading and installing updates",
+                 "autoremove": "Removing parts that are no longer needed", "clean": "Cleaning up"}
+    return next((text + "…" for word, text in words.items() if word in argv), "Working…")
+
+
 def execute(argv):
-    print("·", " ".join(argv[:1] + [a for a in argv[1:] if not a.startswith("-")][:8]), flush=True)
+    print(describe(argv), flush=True)
     if subprocess.run(argv, env=ENV, stdin=subprocess.DEVNULL).returncode:
         raise AdminError("The last step failed. Nothing else was changed.")
 

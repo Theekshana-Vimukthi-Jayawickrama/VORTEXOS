@@ -46,10 +46,14 @@ def effects(action):
     if action in ("stop", "restart"):
         for pid in running:
             os.kill(pid, signal.SIGTERM)
-        for _ in range(20):
+        for _ in range(100):               # a new one cannot start before this one ends
             if not vortex_boost.own_pids("picom"):
                 break
             time.sleep(0.05)
+        else:
+            for pid in vortex_boost.own_pids("picom"):
+                os.kill(pid, signal.SIGKILL)
+            time.sleep(0.2)
         running = []
     if action == "stop" or running or vortex_boost.state_file().exists():
         return

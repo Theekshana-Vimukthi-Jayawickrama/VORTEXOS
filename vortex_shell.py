@@ -21,7 +21,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 import vortex_system as system  # noqa: E402
 
 LIB = "/usr/local/lib/vortex"
-ADMIN = ["/usr/bin/pkexec", f"{LIB}/vortex_admin.py"]
+ADMIN = [*system.PKEXEC, f"{LIB}/vortex_admin.py"]
 EFFECTS = "/usr/local/bin/vortex-effects"
 CSS = b"""
 * { font-family: "Inter", "DejaVu Sans", sans-serif; }
@@ -49,6 +49,7 @@ button:focus { border-color: #69EBC6; }
 button:disabled { color: #71849A; background: rgba(120,160,200,.05); }
 button.suggested, button:checked { background: #69EBC6; color: #06281F; border-color: #69EBC6; }
 button.suggested:hover { background: #8AF3D5; }
+button.suggested:disabled { background: rgba(105,235,198,.18); color: #71849A; border-color: transparent; }
 button.danger:hover { background: #C8435A; }
 button.tile { background: transparent; border-color: transparent; padding: 9px 5px; }
 button.tile:hover, button.tile:focus { background: rgba(120,170,210,.22); border-color: rgba(166,200,226,.25); }
@@ -83,7 +84,7 @@ def install_css():
     provider = Gtk.CssProvider()
     provider.load_from_data(CSS)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider,
-                                             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+                                             Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
     settings = Gtk.Settings.get_default()
     settings.set_property("gtk-application-prefer-dark-theme", True)
     settings.set_property("gtk-icon-theme-name", "Papirus-Dark")
@@ -290,8 +291,11 @@ class StartMenu(Window):
             message(self, "Could not open", str(error))
             return
         if "gparted" in " ".join(argv) or "pkexec" in " ".join(argv):
-            system.ensure_agent()
-        spawn(argv)
+            # approve() waits for the program, so it needs a thread that outlives this window.
+            self.get_application().hold()
+            in_background(lambda: system.approve(argv), lambda _r: Gtk.Application.get_default().release())
+        else:
+            spawn(argv)
         self.close()
 
     def tile(self, info):
@@ -727,7 +731,7 @@ class Settings(Window):
             self.store(effects=value)
             spawn([EFFECTS, "restart"])
         self.card(page, "Glass effects", "Transparency, blur and animations. Automatic uses them only when this PC's "
-                  "graphics card can do it easily. They are always off during games.",
+                  "graphics card can do it easily. They need a real graphics driver and are always off during games.",
                   self.choice((("auto", "Automatic"), ("on", "On"), ("off", "Off")), self.settings["effects"], effects))
         def wallpaper():
             chooser = Gtk.FileChooserNative.new("Choose a picture", self, Gtk.FileChooserAction.OPEN, "Use", "Cancel")
@@ -759,9 +763,8 @@ class Settings(Window):
             if entry.get_text() not in names:
                 message(self, "Unknown time zone", "Type a city, for example Colombo, and pick it from the list.")
                 return
-            system.ensure_agent()
-            code, text = system.run(["/usr/bin/timedatectl", "set-timezone", entry.get_text()], 60)
-            message(self, "Time zone", "Saved." if code == 0 else text[-200:])
+            in_background(lambda: system.approve(["/usr/bin/timedatectl", "set-timezone", entry.get_text()]),
+                          lambda r: message(self, "Time zone", "Saved." if r[0] == 0 else "Not changed."))
         row = box(False, 8)
         row.add(entry)
         row.add(button("Save", zone))
@@ -885,7 +888,8 @@ class AdminWindow(Window):
     """Shared: run one vortex_admin action and show its progress."""
 
     def progress_area(self):
-        self.log = Gtk.TextView(editable=False, cursor_visible=False, monospace=True, left_margin=8, right_margin=8)
+        self.log = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR,
+                                left_margin=8, right_margin=8)
         self.log_area = scroller(self.log, 120)
         self.log_area.set_vexpand(False)
         self.log_area.set_no_show_all(True)
@@ -910,20 +914,18 @@ class AdminWindow(Window):
             self.log.scroll_to_iter(buffer.get_end_iter(), 0, False, 0, 0)
             return False
         def work():
-            system.ensure_agent()
-            process = subprocess.Popen(ADMIN + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                       text=True, errors="replace")
-            for text in process.stdout:
-                GLib.idle_add(line, text.rstrip("\n"))
-            return process.wait()
+            return system.approve(ADMIN + args, lambda text: GLib.idle_add(line, text))[0]
         def finish(code):
             self.set_deletable(True)
             self.body.set_sensitive(True)
             self.spinner.stop()
             if code == 0:
                 done(result["json"])
-            elif code in (126, 127):
+            elif code == 126:
                 message(self, "Not changed", "Administrator approval was cancelled.")
+            elif code == 127:
+                message(self, "Not changed", "Vortex could not get administrator approval. Sign out, sign in "
+                        "and try again.")
             else:
                 message(self, "That did not work", "\n".join(result["tail"][-3:]) or str(code), Gtk.MessageType.ERROR)
         in_background(work, finish)
@@ -1020,9 +1022,9 @@ class Updates(AdminWindow):
             root.add(label("Updates work after you install Vortex OS to a disk.", "accent"))
 
     def check(self):
-        self.admin(["refresh"], self.show)
+        self.admin(["refresh"], self.list_updates)
 
-    def show(self, found):
+    def list_updates(self, found):
         for old in self.list.get_children():
             old.destroy()
         found = found or []
@@ -1037,7 +1039,7 @@ class Updates(AdminWindow):
 
     def update(self):
         if ask(self, "Update now?", "Close your games first. Keep the PC on until it finishes."):
-            self.admin(["update"], lambda _r: (self.show([]), message(
+            self.admin(["update"], lambda _r: (self.list_updates([]), message(
                 self, "Updated", "Restart when it suits you to use the new versions.")))
 
 
@@ -1067,9 +1069,9 @@ class Recovery(AdminWindow):
             self.list.add(button("Show restore points", self.load))
 
     def load(self):
-        self.admin(["snapshots"], self.show)
+        self.admin(["snapshots"], self.list_points)
 
-    def show(self, points):
+    def list_points(self, points):
         for old in self.list.get_children():
             old.destroy()
         if points is None:
@@ -1112,9 +1114,11 @@ class Welcome(Window):
                  lambda: spawn([f"{LIB}/vortex_drivers.py"]), ()))
         else:
             root.add(label("Three quick steps and you are ready to play.", wrap=True))
+            import vortex_boost
+            needed, advice = system.graphics_advice(vortex_boost.gpus())
             choices = (
-                ("1. Graphics driver", "NVIDIA cards need NVIDIA's own driver. AMD and Intel are ready.", "Open",
-                 lambda: spawn([f"{LIB}/vortex_drivers.py"]), ("suggested",)),
+                ("1. Graphics driver", advice, "Drivers",
+                 lambda: spawn([f"{LIB}/vortex_drivers.py"]), ("suggested",) if needed else ()),
                 ("2. Your games", "Open Steam, or add Epic and GOG with Heroic from Software.", "Software",
                  lambda: shell("software"), ()),
                 ("3. Updates", "Get the newest security fixes.", "Updates", lambda: shell("updates"), ()))
