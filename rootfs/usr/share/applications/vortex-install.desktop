@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install Vortex OS
+Comment=Install to a disk, next to Windows or alone
+Exec=/usr/local/bin/vortex-install
+Icon=vortex
+Categories=System;
+Terminal=false

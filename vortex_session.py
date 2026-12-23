@@ -1,0 +1,98 @@
+#!/usr/bin/python3
+"""Desktop session helper. Runs, sets things up and exits.
+
+  vortex-session             called once at login
+  vortex-effects start|stop|restart
+"""
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vortex_system as system  # noqa: E402
+
+LIB = Path("/usr/local/lib/vortex")
+PICOM = ["/usr/bin/picom", "--config", "/etc/xdg/vortex/picom.conf"]
+
+
+def spawn(argv):
+    try:
+        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+
+
+def renderer():
+    match = re.search(r"OpenGL renderer string: (.*)", system.run(["/usr/bin/glxinfo", "-B"], 12)[1])
+    return match[1] if match else ""
+
+
+def profile_name():
+    try:
+        import vortex_hw
+        return vortex_hw.detect()["profile"]
+    except Exception:  # unknown hardware simply gets the plain desktop
+        return "Legacy"
+
+
+def effects(action):
+    import vortex_boost
+    running = vortex_boost.own_pids("picom")
+    if action in ("stop", "restart"):
+        for pid in running:
+            os.kill(pid, signal.SIGTERM)
+        for _ in range(20):
+            if not vortex_boost.own_pids("picom"):
+                break
+            time.sleep(0.05)
+        running = []
+    if action == "stop" or running or vortex_boost.state_file().exists():
+        return
+    if system.effects_wanted(system.load_settings()["effects"], profile_name(), renderer()):
+        spawn(PICOM)
+
+
+def apply_display(settings):
+    """Re-apply saved modes, but only ones the connected screen offers."""
+    if not settings["display"]:
+        return
+    for output in system.parse_xrandr(system.run(["/usr/bin/xrandr", "--query"])[1]):
+        saved = settings["display"].get(output["name"])
+        if saved and len(saved) == 2 and saved[1] in output["modes"].get(saved[0], []) \
+                and tuple(saved) != output["current"]:
+            system.run(system.display_command(output["name"], *saved))
+
+
+def login():
+    settings = system.load_settings()
+    apply_display(settings)
+    picture = settings["wallpaper"] if Path(settings["wallpaper"] or "/x").is_file() else system.WALLPAPER
+    system.run(["/usr/bin/feh", "--no-fehbg", "--bg-fill", picture])
+    if settings["keyboard"]:
+        system.run(["/usr/bin/setxkbmap", f"us,{settings['keyboard']}", "-option", "grp:alt_shift_toggle"])
+    seconds = str(settings["screen_off_minutes"] * 60)
+    system.run(["/usr/bin/xset", "s", seconds, "dpms", seconds, seconds, seconds])
+    live = "boot=live" in Path("/proc/cmdline").read_text().split()
+    if not live:
+        system.run(["/usr/bin/xdg-user-dirs-update"])
+    effects("start")
+    # nm-applet (61 MiB measured) is not needed: Settings has a Wi-Fi page.
+    seen = system.CONFIG.parent / "welcomed"
+    if live or not seen.exists():
+        seen.parent.mkdir(parents=True, exist_ok=True)
+        seen.touch()
+        spawn([str(LIB / "vortex_shell.py"), "welcome"])
+
+
+if __name__ == "__main__":
+    if Path(sys.argv[0]).name == "vortex-effects":
+        if sys.argv[1:] not in (["start"], ["stop"], ["restart"]):
+            sys.exit(__doc__.strip())
+        effects(sys.argv[1])
+    else:
+        login()

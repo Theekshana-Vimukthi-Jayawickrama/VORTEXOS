@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Software
+Comment=Install apps and game stores
+Exec=/usr/local/bin/vortex-shell software
+Icon=system-software-install
+Categories=System;PackageManager;
+Terminal=false

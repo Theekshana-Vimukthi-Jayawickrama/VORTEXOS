@@ -1,5 +1,14 @@
-# Vortex OS v0.2 keys. No shell; fixed paths. wpctl talks to PipeWire,
-# which socket activation starts on first use.
+# Vortex keys, close to the Windows ones. No shell; fixed paths.
+key "Super_L"                /usr/local/bin/vortex-shell start
+key "Ctrl+Esc"               /usr/local/bin/vortex-shell start
+key "Super+a"                /usr/local/bin/vortex-shell quick
+key "Super+n"                /usr/local/bin/vortex-shell quick
+key "Super+i"                /usr/local/bin/vortex-shell settings
+key "Super+e"                /usr/bin/pcmanfm
+key "Super+g"                /usr/local/bin/vortex
+key "Super+l"                /usr/bin/dm-tool lock
+key "Ctrl+Shift+Esc"         /usr/local/bin/vortex-shell tasks
+key "Print"                  /usr/local/bin/vortex-screenshot
 key "XF86AudioRaiseVolume"   /usr/bin/wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+
 key "XF86AudioLowerVolume"   /usr/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
 key "XF86AudioMute"          /usr/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle

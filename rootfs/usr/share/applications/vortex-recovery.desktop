@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Recovery
+Comment=Restore points
+Exec=/usr/local/bin/vortex-shell recovery
+Icon=edit-undo
+Categories=System;
+Terminal=false

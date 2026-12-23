@@ -1,0 +1,113 @@
+import json
+import unittest
+import unittest.mock
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import vortex_system as system
+
+XRANDR = """Screen 0: minimum 320 x 200, current 1920 x 1080, maximum 16384 x 16384
+eDP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 344mm x 194mm
+   1920x1080    144.00*+  60.01    59.97
+   1280x720     60.00    59.86
+HDMI-1 disconnected (normal left inverted right x axis y axis)
+   800x600      60.32
+DP-1 connected 2560x1440+1920+0 (normal) 600mm x 340mm
+   2560x1440     59.95*+ 164.96
+"""
+
+
+class Logic(unittest.TestCase):
+    def test_xrandr(self):
+        first, second = system.parse_xrandr(XRANDR)
+        self.assertEqual(first["current"], ("1920x1080", 144.0))
+        self.assertEqual(first["modes"]["1920x1080"], [144.0, 60.01, 59.97])
+        self.assertTrue(first["primary"] and not second["primary"])
+        self.assertEqual(second["modes"]["2560x1440"], [59.95, 164.96])
+        self.assertEqual(system.display_command("DP-1", "2560x1440", 164.96)[-1], "164.96")
+        with self.assertRaises(ValueError):
+            system.display_command("DP-1;x", "1x1", 60)
+
+    def test_effects_need_a_gpu(self):
+        want = system.effects_wanted
+        self.assertTrue(want("auto", "Mid", "NVIDIA GeForce GTX 1650"))
+        self.assertFalse(want("auto", "Mid", "llvmpipe (LLVM 19)"))
+        self.assertFalse(want("auto", "Ultra Lite", "Mesa Intel(R) HD"))
+        self.assertFalse(want("off", "High", "AMD Radeon"))
+        self.assertTrue(want("on", "Legacy", "llvmpipe"))
+
+    def test_commands(self):
+        game = system.command_for("/usr/games/neverball %f", "Game;ArcadeGame;")
+        self.assertEqual(game, system.GAME + ["/usr/games/neverball"])
+        self.assertEqual(system.command_for("steam %U", "Game;Network;"), ["steam"])
+        self.assertEqual(system.command_for("vlc --started-from-file %U", "AudioVideo;")[-2:],
+                         ["vlc", "--started-from-file"])
+        self.assertIn("--slice=vortex-background.slice", system.command_for("mousepad 'a b'"))
+        self.assertEqual(system.command_for("/usr/local/bin/vortex", "Game;"), ["/usr/local/bin/vortex"])
+        self.assertEqual(system.command_for("htop", terminal=True)[-3:], ["/usr/bin/xterm", "-e", "htop"])
+        with self.assertRaises(ValueError):
+            system.command_for("%U")
+
+    def test_password_helper_starts_once(self):
+        with TemporaryDirectory() as tmp:
+            started = []
+            run = lambda argv, **kw: started.append(argv)
+            with unittest.mock.patch.object(system.os, "getuid", lambda: Path(tmp).stat().st_uid, create=True):
+                self.assertTrue(system.ensure_agent(tmp, run, lambda s: None))
+                (Path(tmp) / "9").mkdir()
+                (Path(tmp) / "9/comm").write_text("lxpolkit\n")
+                self.assertFalse(system.ensure_agent(tmp, run, lambda s: None))
+        self.assertEqual(started, [["/usr/bin/lxpolkit"]])
+
+    def test_search(self):
+        self.assertTrue(system.matches("fire WEB", "Firefox", "Browse the web"))
+        self.assertFalse(system.matches("fire game", "Firefox", "Browse the web"))
+
+    def test_wifi(self):
+        nets = system.parse_wifi(" :Home:40:WPA2\n*:Home:70:WPA2\n :Caf\\:e:90:\n ::50:WPA2\n :Home:99:WPA2\n")
+        self.assertEqual([(n["ssid"], n["active"], n["secure"]) for n in nets],
+                         [("Home", True, True), ("Caf:e", False, False)])
+
+    def test_volume_and_history(self):
+        self.assertEqual(system.parse_volume("Volume: 0.45 [MUTED]"), (0.45, True))
+        self.assertEqual(system.parse_volume("error"), (None, False))
+        text = json.dumps({"data": [[{"appname": {"data": "Steam"}, "summary": {"data": "<b>Done</b>"},
+                                      "body": {"data": "x"}, "id": {"data": 4}}]]})
+        self.assertEqual(system.parse_history(text)[0]["title"], "Done")
+        self.assertEqual(system.parse_history("broken"), [])
+
+    def test_settings_ignore_bad_values(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "a/settings.json"
+            self.assertEqual(system.load_settings(path)["effects"], "auto")
+            system.save_settings({"effects": "off", "unknown": 1}, path)
+            self.assertEqual(system.load_settings(path)["effects"], "off")
+            self.assertNotIn("unknown", json.loads(path.read_text()))
+            path.write_text('{"effects": 5, "overlay": "yes", "pinned": ["a"]}')
+            loaded = system.load_settings(path)
+            self.assertEqual((loaded["effects"], loaded["overlay"], loaded["pinned"]), ("auto", False, ["a"]))
+
+    def test_process_sampler(self):
+        with TemporaryDirectory() as tmp:
+            proc = Path(tmp)
+            (proc / "meminfo").write_text("MemTotal: 4096000 kB\nMemAvailable: 3072000 kB\n")
+            def write(total_idle, busy, used):
+                (proc / "stat").write_text(f"cpu {busy} 0 0 {total_idle} 0 0 0 0 0 0\n")
+                (proc / "77").mkdir(exist_ok=True)
+                tail = ["S"] + ["0"] * 10 + [str(used), "0"] + ["0"] * 6 + ["500", "0", "25600"]
+                (proc / "77/stat").write_text("77 (my (odd) app) " + " ".join(tail))
+            sampler = system.Sampler(proc)
+            write(100, 100, 10)
+            sampler.sample()
+            write(150, 150, 60)
+            row = sampler.sample()[0]
+            self.assertEqual((row["name"], round(row["cpu"]), round(row["mib"])), ("my (odd) app", 50, 100))
+            self.assertEqual((sampler.cpu, sampler.memory()), (50, (4000, 1000)))
+            self.assertTrue(system.same_process(row, proc))
+            self.assertFalse(system.same_process(dict(row, start="1"), proc))
+        self.assertFalse(system.may_end({"name": "Xorg", "uid": 5}, 5))
+        self.assertFalse(system.may_end({"name": "game", "uid": 0}, 5))
+
+
+if __name__ == "__main__":
+    unittest.main()

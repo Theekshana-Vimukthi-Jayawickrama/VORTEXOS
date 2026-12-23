@@ -1,4 +1,4 @@
-# Vortex OS v0.2 IceWM defaults. Users can override these in ~/.icewm.
+# Vortex OS IceWM defaults. Users can override these in ~/.icewm.
 # Every taskbar monitor that polls in the background is off, so the idle
 # desktop does not wake the CPU. Battery and clock stay on.
 TaskBarShowWorkspaces=0
@@ -10,17 +10,40 @@ TaskBarShowAPMStatus=1
 BatteryPollingPeriod=30
 TaskBarShowClock=1
 TaskBarShowTray=1
-TaskBarShowWindowListMenu=1
+TaskBarShowWindowListMenu=0
 SupportSemitransparency=0
 ShowThemesMenu=0
 ShowFocusModeMenu=0
 ShowHelp=0
 DesktopBackgroundColor="#080E19"
 TerminalCommand="/usr/bin/xterm"
-LockCommand=""
+LockCommand="/usr/bin/dm-tool lock"
 ShutdownCommand="/usr/bin/systemctl poweroff"
 RebootCommand="/usr/bin/systemctl reboot"
 SuspendCommand="/usr/bin/systemctl suspend"
 HibernateCommand=""
 NetStatusCommand=""
 ClockCommand=""
+# The Vortex Start menu replaces IceWM's own (first toolbar button, Windows key).
+TaskBarShowStartMenu=0
+Win95Keys=0
+KeySysMenu=""
+TaskBarShowShowDesktopButton=0
+TaskBarTaskGrouping=1
+TaskBarButtonWidthDivisor=5
+TimeFormat="%H:%M  %d %b"
+IconPath="/usr/share/icons/Papirus-Dark:/usr/share/icons/hicolor:/usr/share/icons:/usr/share/pixmaps:"
+IconThemes="Papirus-Dark:hicolor:*:-HighContrast"
+SmallIconSize=20
+LargeIconSize=32
+HugeIconSize=48
+ToolTipIcon=0
+# Window snapping: Windows key + arrow keys.
+KeyWinTileLeft="Super+Left"
+KeyWinTileRight="Super+Right"
+KeyWinMaximize="Super+Up"
+KeyWinMinimize="Super+Down"
+KeySysMinimizeAll="Super+d"
+QuickSwitchVertical=0
+OpaqueMove=1
+OpaqueResize=1

@@ -2,6 +2,6 @@
 Type=Application
 Name=Vortex Play
 Exec=/usr/local/bin/vortex
-Icon=applications-games
+Icon=vortex
 Categories=Game;
 Terminal=false

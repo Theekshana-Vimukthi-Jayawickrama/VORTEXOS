@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome
+Comment=First steps
+Exec=/usr/local/bin/vortex-shell welcome
+Icon=vortex
+Categories=System;
+Terminal=false

@@ -1,0 +1,1162 @@
+#!/usr/bin/python3
+"""Vortex desktop: Start menu, quick settings, Settings, Task Manager,
+Software, Updates, Recovery and Welcome. Each window is started on demand
+and leaves nothing running when it closes.
+
+  vortex-shell start|quick|settings [page]|tasks|software|updates|recovery|welcome
+"""
+import json
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
+from threading import Thread
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gi  # noqa: E402
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+import vortex_system as system  # noqa: E402
+
+LIB = "/usr/local/lib/vortex"
+ADMIN = ["/usr/bin/pkexec", f"{LIB}/vortex_admin.py"]
+EFFECTS = "/usr/local/bin/vortex-effects"
+CSS = b"""
+* { font-family: "Inter", "DejaVu Sans", sans-serif; }
+window, .panel { color: #F1F6FF; }
+window.vortex { background-color: #0C1524; }
+window.vortex.glass { background-color: rgba(12, 21, 36, 0.80); }
+window.popup { background-color: #101D30; }
+window.popup.glass { background-color: transparent; }
+window.popup:not(.glass) .panel { border-radius: 0; }
+.panel { background-color: #101D30; border: 1px solid #38556B; border-radius: 14px; }
+.glass .panel { background-image: linear-gradient(to bottom, rgba(38,60,86,.80), rgba(12,21,36,.82));
+  border: 1px solid rgba(166,200,226,.32); }
+.side { background-color: rgba(6,12,22,.38); border-right: 1px solid rgba(166,200,226,.14); }
+.card { background-color: rgba(120,160,200,.11); border: 1px solid rgba(166,200,226,.15);
+  border-radius: 11px; padding: 14px; }
+.title { font-size: 21px; font-weight: 600; }
+.head { font-size: 14px; font-weight: 600; }
+.dim { color: #A4B7CB; font-size: 12px; }
+.accent { color: #69EBC6; }
+button { background: rgba(120,160,200,.13); color: #F1F6FF; border: 1px solid rgba(166,200,226,.18);
+  border-radius: 9px; padding: 7px 15px; box-shadow: none; text-shadow: none;
+  transition: background 120ms ease-out, border-color 120ms ease-out; }
+button:hover { background: rgba(120,170,210,.27); }
+button:focus { border-color: #69EBC6; }
+button:disabled { color: #71849A; background: rgba(120,160,200,.05); }
+button.suggested, button:checked { background: #69EBC6; color: #06281F; border-color: #69EBC6; }
+button.suggested:hover { background: #8AF3D5; }
+button.danger:hover { background: #C8435A; }
+button.tile { background: transparent; border-color: transparent; padding: 9px 5px; }
+button.tile:hover, button.tile:focus { background: rgba(120,170,210,.22); border-color: rgba(166,200,226,.25); }
+button.row { background: transparent; border-color: transparent; padding: 7px 9px; }
+button.row:hover { background: rgba(120,170,210,.22); }
+button.row:focus { border-color: rgba(105,235,198,.55); }
+button.row:checked { background: rgba(105,235,198,.17); color: #69EBC6; border-color: transparent; }
+entry, combobox button, spinbutton { background: rgba(4,10,20,.50); color: #F1F6FF;
+  border: 1px solid rgba(166,200,226,.24); border-radius: 9px; padding: 7px 11px; box-shadow: none; }
+entry:focus { border-color: #69EBC6; }
+treeview.view, textview, textview text { background-color: rgba(4,10,20,.42); color: #E4EDF8; }
+treeview.view:disabled { color: #7F93A8; }
+treeview.view:selected { background-color: rgba(105,235,198,.26); color: #FFFFFF; }
+treeview.view header button { border-radius: 0; background: rgba(120,160,200,.12); border: none; }
+scale trough { background: rgba(120,160,200,.24); border-radius: 5px; min-height: 5px; border: none; }
+scale highlight { background: #69EBC6; border-radius: 5px; }
+scale slider { background: #F1F6FF; border-radius: 9px; min-width: 17px; min-height: 17px; margin: -7px; }
+scrolledwindow, viewport, list, row { background: transparent; border: none; }
+switch { background: rgba(120,160,200,.25); border-radius: 14px; border: none; }
+switch:checked { background: #69EBC6; }
+switch slider { background: #F1F6FF; border-radius: 14px; min-width: 21px; min-height: 21px; border: none; }
+menu, .background.csd { background-color: #14233A; color: #F1F6FF; }
+"""
+
+
+def glass():
+    screen = Gdk.Screen.get_default()
+    return bool(screen and screen.is_composited() and screen.get_rgba_visual())
+
+
+def install_css():
+    provider = Gtk.CssProvider()
+    provider.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider,
+                                             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    settings = Gtk.Settings.get_default()
+    settings.set_property("gtk-application-prefer-dark-theme", True)
+    settings.set_property("gtk-icon-theme-name", "Papirus-Dark")
+
+
+def css(widget, *names):
+    for name in names:
+        widget.get_style_context().add_class(name)
+    return widget
+
+
+def label(text, *classes, wrap=False, x=0.0):
+    item = Gtk.Label(label=text, xalign=x)
+    if wrap:
+        item.set_line_wrap(True)
+        item.set_max_width_chars(68)
+    return css(item, *classes)
+
+
+def button(text, action, *classes, icon=None):
+    item = Gtk.Button()
+    box = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+    if icon:
+        box.add(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.BUTTON))
+    if text:
+        box.add(Gtk.Label(label=text))
+    item.add(box)
+    item.connect("clicked", lambda *_: action())
+    if not text and icon:
+        item.get_accessible().set_name(icon)
+    return css(item, *classes)
+
+
+def box(vertical=True, spacing=10, *classes, margin=0):
+    item = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,
+                   spacing=spacing)
+    item.set_border_width(margin)
+    return css(item, *classes)
+
+
+def panel_box(spacing, margin):
+    """(outer, inner): a glass panel whose colour also covers its margin."""
+    outer, inner = box(True, 0, "panel"), box(True, spacing)
+    for side in ("start", "end", "top", "bottom"):
+        getattr(inner, "set_margin_" + side)(margin)
+    outer.pack_start(inner, True, True, 0)
+    return outer, inner
+
+
+def scroller(child, height=-1):
+    area = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+    area.set_size_request(-1, height)
+    area.add(child)
+    return area
+
+
+def spawn(argv):
+    """Start a program that outlives this window."""
+    try:
+        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+        return True
+    except OSError as error:
+        message(None, "Could not open", str(error), Gtk.MessageType.ERROR)
+        return False
+
+
+def shell(*args):
+    spawn([sys.executable, str(Path(__file__).resolve()), *args])
+
+
+def in_background(work, done):
+    """Run work() off the GUI thread, then done(result or exception)."""
+    def job():
+        try:
+            result = work()
+        except Exception as error:  # shown to the user by done()
+            result = error
+        GLib.idle_add(lambda: (done(result), False)[1])
+    Thread(target=job, daemon=True).start()
+
+
+def message(parent, title, text, kind=Gtk.MessageType.INFO, buttons=Gtk.ButtonsType.OK):
+    dialog = Gtk.MessageDialog(transient_for=parent, modal=True, message_type=kind,
+                               buttons=buttons, text=title, secondary_text=text)
+    css(dialog, "vortex")
+    answer = dialog.run()
+    dialog.destroy()
+    return answer in (Gtk.ResponseType.OK, Gtk.ResponseType.YES)
+
+
+def ask(parent, title, text):
+    return message(parent, title, text, Gtk.MessageType.QUESTION, Gtk.ButtonsType.YES_NO)
+
+
+def live():
+    return "boot=live" in Path("/proc/cmdline").read_text().split()
+
+
+class Window(Gtk.ApplicationWindow):
+    def __init__(self, app, title, width, height, popup=False):
+        super().__init__(application=app, title=title)
+        screen = self.get_screen()
+        if glass():
+            self.set_visual(screen.get_rgba_visual())
+            css(self, "glass")
+        css(self, "popup" if popup else "vortex")
+        area = screen.get_display().get_primary_monitor() or screen.get_display().get_monitor(0)
+        self.area = area.get_workarea()
+        width, height = min(width, self.area.width - 16), min(height, self.area.height - 16)
+        self.set_default_size(width, height)
+        self.set_icon_name("vortex")
+        self.connect("key-press-event", self._key)
+        if popup:
+            self.set_decorated(False)
+            self.set_skip_taskbar_hint(True)
+            self.set_keep_above(True)
+            self.set_resizable(False)
+            self.set_size_request(width, height)
+            self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+            self.had_focus = False
+            self.connect("focus-in-event", lambda *_: setattr(self, "had_focus", True))
+            self.connect("focus-out-event", lambda *_: self.had_focus and GLib.timeout_add(200, self._left) and None)
+        else:
+            self.set_position(Gtk.WindowPosition.CENTER)
+        self.size = (width, height)
+        self.is_popup = popup
+
+    def _left(self):
+        if not self.is_active() and not getattr(self, "busy", False):
+            self.close()
+        return False
+
+    def _key(self, _widget, event):
+        if event.keyval == Gdk.KEY_Escape and self.is_popup:
+            self.close()
+            return True
+        return False
+
+
+# --- Start menu -------------------------------------------------------------
+PINNED = ["vortex.desktop", "steam.desktop", "firefox-esr.desktop", "pcmanfm.desktop",
+          "vortex-software.desktop", "vortex-settings.desktop", "vortex-tasks.desktop",
+          "vlc.desktop", "com.obsproject.Studio.desktop", "vortex-drivers.desktop",
+          "vortex-updates.desktop", "openttd.desktop"]
+
+
+FRIENDLY = {"pcmanfm.desktop": "Files", "firefox-esr.desktop": "Firefox", "vlc.desktop": "VLC",
+            "vortex-drivers.desktop": "Drivers", "arandr.desktop": "Arrange screens",
+            "org.pulseaudio.pavucontrol.desktop": "Sound mixer", "org.xfce.mousepad.desktop": "Text editor",
+            "nm-connection-editor.desktop": "Network connections", "blueman-manager.desktop": "Bluetooth",
+            "debian-xterm.desktop": "Terminal", "xarchiver.desktop": "Archive manager"}
+# Parts of other programs that only confuse in a menu.
+HIDDEN = {"debian-uxterm.desktop", "blueman-adapters.desktop", "icewm.desktop", "picom.desktop", "calamares.desktop",
+          "pcmanfm-desktop-pref.desktop", "lxpolkit.desktop", "feh.desktop", "yudit.desktop", "org.xfce.mousepad-settings.desktop"}
+
+
+def app_name(info):
+    return FRIENDLY.get(info.get_id(), info.get_display_name())
+
+
+class StartMenu(Window):
+    def __init__(self, app):
+        super().__init__(app, "Start", 620, 640, popup=True)
+        width, height = self.size
+        self.move(self.area.x + 8, self.area.y + self.area.height - height - 8)
+        self.apps = sorted((a for a in Gio.AppInfo.get_all() if a.should_show() and a.get_id() not in HIDDEN
+                            and (live() or a.get_id() != "vortex-install.desktop")),
+                           key=lambda a: app_name(a).casefold())
+        outer, panel = panel_box(12, 18)
+        self.search = Gtk.SearchEntry(placeholder_text="Search apps and games")
+        self.search.connect("search-changed", lambda *_: self.fill())
+        self.search.connect("activate", lambda *_: self.first and self.open(self.first))
+        panel.add(self.search)
+        self.body = box(True, 10)
+        panel.pack_start(scroller(self.body), True, True, 0)
+        foot = box(False, 8)
+        foot.pack_start(label(GLib.get_real_name() if GLib.get_real_name() not in ("", "Unknown")
+                              else GLib.get_user_name(), "head"), True, True, 4)
+        for icon, tip, action in (
+                ("system-lock-screen", "Lock", lambda: spawn(["/usr/bin/dm-tool", "lock"])),
+                ("system-suspend", "Sleep", lambda: spawn(["/usr/bin/systemctl", "suspend"])),
+                ("system-reboot", "Restart", lambda: self.power("Restart", "reboot")),
+                ("system-shutdown", "Shut down", lambda: self.power("Shut down", "poweroff"))):
+            item = button("", lambda a=action: (a(), self.close()), "danger" if tip == "Shut down" else "x", icon=icon)
+            item.set_tooltip_text(tip)
+            foot.add(item)
+        panel.add(foot)
+        self.add(outer)
+        self.first = None
+        self.fill()
+        self.search.grab_focus()
+
+    def power(self, title, verb):
+        self.busy = True
+        if ask(self, title + " now?", "Save your work and close your games first."):
+            spawn(["/usr/bin/systemctl", verb])
+
+    def open(self, info):
+        try:
+            argv = system.command_for(info.get_commandline() or "", info.get_categories() or "",
+                                      info.get_boolean("Terminal"))
+        except ValueError as error:
+            message(self, "Could not open", str(error))
+            return
+        if "gparted" in " ".join(argv) or "pkexec" in " ".join(argv):
+            system.ensure_agent()
+        spawn(argv)
+        self.close()
+
+    def tile(self, info):
+        item = Gtk.Button()
+        inner = box(True, 6)
+        icon = Gtk.Image.new_from_gicon(info.get_icon() or Gio.ThemedIcon.new("application-x-executable"),
+                                        Gtk.IconSize.DND)
+        icon.set_pixel_size(40)
+        name = label(app_name(info), x=0.5)
+        name.set_ellipsize(Pango.EllipsizeMode.END)
+        name.set_max_width_chars(13)
+        inner.add(icon)
+        inner.add(name)
+        item.add(inner)
+        item.set_tooltip_text(info.get_description() or app_name(info))
+        item.connect("clicked", lambda *_: self.open(info))
+        return css(item, "tile")
+
+    def line(self, info):
+        item = Gtk.Button()
+        inner = box(False, 12)
+        icon = Gtk.Image.new_from_gicon(info.get_icon() or Gio.ThemedIcon.new("application-x-executable"),
+                                        Gtk.IconSize.LARGE_TOOLBAR)
+        icon.set_pixel_size(26)
+        inner.add(icon)
+        inner.add(label(app_name(info)))
+        item.add(inner)
+        item.connect("clicked", lambda *_: self.open(info))
+        return css(item, "row")
+
+    def fill(self):
+        for old in self.body.get_children():
+            old.destroy()
+        query = self.search.get_text().strip()
+        found = [a for a in self.apps if system.matches(
+            query, app_name(a), a.get_display_name(), a.get_description(), a.get_generic_name(),
+            " ".join(a.get_keywords()))] if query else self.apps
+        self.first = found[0] if query and found else None
+        if not query:
+            by_id = {a.get_id(): a for a in self.apps}
+            self.body.add(label("Pinned", "head"))
+            grid = Gtk.Grid(column_homogeneous=True, row_spacing=4, column_spacing=4)
+            shown = [by_id[i] for i in (system.load_settings()["pinned"] or PINNED) if i in by_id][:12]
+            for index, info in enumerate(shown):
+                grid.attach(self.tile(info), index % 4, index // 4, 1, 1)
+            self.body.add(grid)
+            self.body.add(label("All apps", "head"))
+        for info in found:
+            self.body.add(self.line(info))
+        if not found:
+            self.body.add(label("Nothing found. Open Software to install more.", "dim"))
+        self.body.show_all()
+
+
+# --- quick settings and notifications ---------------------------------------
+class Quick(Window):
+    def __init__(self, app):
+        super().__init__(app, "Quick settings", 390, 580, popup=True)
+        width, height = self.size
+        self.move(self.area.x + self.area.width - width - 8, self.area.y + self.area.height - height - 8)
+        outer, panel = panel_box(12, 18)
+        grid = Gtk.Grid(column_homogeneous=True, row_spacing=8, column_spacing=8)
+        wifi = system.run(["/usr/bin/nmcli", "radio", "wifi"])[1].strip() == "enabled"
+        quiet = system.run(["/usr/bin/dunstctl", "is-paused"])[1].strip() == "true"
+        toggles = (
+            ("Wi-Fi", "network-wireless", wifi, lambda on: system.run(
+                ["/usr/bin/nmcli", "radio", "wifi", "on" if on else "off"])),
+            ("Do not disturb", "notifications-disabled", quiet, lambda on: system.run(
+                ["/usr/bin/dunstctl", "set-paused", "true" if on else "false"])),
+            ("Glass effects", "preferences-desktop-theme", glass(), self.effects),
+            ("Game overlay", "utilities-system-monitor", system.load_settings()["overlay"],
+             lambda on: system.save_settings({"overlay": on})))
+        for index, (text, icon, active, action) in enumerate(toggles):
+            item = Gtk.ToggleButton(active=active)
+            inner = box(False, 8)
+            inner.add(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.BUTTON))
+            inner.add(Gtk.Label(label=text))
+            item.add(inner)
+            item.connect("toggled", lambda w, a=action: a(w.get_active()))
+            grid.attach(item, index % 2, index // 2, 1, 1)
+        panel.add(grid)
+        panel.add(volume_row())
+        backlight = brightness_row()
+        if backlight:
+            panel.add(backlight)
+        head = box(False, 8)
+        head.pack_start(label("Notifications", "head"), True, True, 0)
+        head.add(button("Clear", self.clear))
+        panel.add(head)
+        self.list = box(True, 8)
+        panel.pack_start(scroller(self.list), True, True, 0)
+        foot = box(False, 8)
+        foot.pack_start(label(GLib.DateTime.new_now_local().format("%A, %e %B"), "dim"), True, True, 0)
+        foot.add(button("Settings", lambda: (shell("settings"), self.close())))
+        panel.add(foot)
+        self.add(outer)
+        self.fill()
+
+    def effects(self, on):
+        system.save_settings({"effects": "on" if on else "off"})
+        spawn([EFFECTS, "restart"])
+
+    def clear(self):
+        system.run(["/usr/bin/dunstctl", "history-clear"])
+        self.fill()
+
+    def fill(self):
+        for old in self.list.get_children():
+            old.destroy()
+        items = system.parse_history(system.run(["/usr/bin/dunstctl", "history"])[1])
+        for item in items:
+            card = box(True, 3, "card")
+            card.add(label(item["app"], "dim"))
+            card.add(label(item["title"], "head", wrap=True))
+            if item["body"]:
+                card.add(label(item["body"], wrap=True))
+            self.list.add(card)
+        if not items:
+            self.list.add(label("No notifications", "dim"))
+        self.list.show_all()
+
+
+def slider_row(icon, value, change):
+    row = box(False, 10)
+    row.add(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.LARGE_TOOLBAR))
+    scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 2)
+    scale.set_draw_value(False)
+    scale.set_value(value * 100)
+    pending = {"id": 0}
+    def apply():
+        pending["id"] = 0
+        change(scale.get_value() / 100)
+        return False
+    def changed(*_):
+        if not pending["id"]:            # at most ~12 changes a second
+            pending["id"] = GLib.timeout_add(80, apply)
+    scale.change_handler = scale.connect("value-changed", changed)
+    row.pack_start(scale, True, True, 0)
+    return row
+
+
+def volume_row():
+    """The sound system starts on first use, so the level may take a moment."""
+    import time
+    row = slider_row("audio-volume-high", 0, lambda v: system.run(
+        ["/usr/bin/wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{v:.2f}"]))
+    scale = row.get_children()[1]
+    row.set_sensitive(False)
+    def work():
+        for _ in range(25):
+            level, _muted = system.parse_volume(system.run(
+                ["/usr/bin/wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])[1])
+            if level is not None:
+                return level
+            time.sleep(0.25)
+        return None
+    def done(level):
+        if isinstance(level, float):
+            scale.handler_block(scale.change_handler)
+            scale.set_value(level * 100)
+            scale.handler_unblock(scale.change_handler)
+            row.set_sensitive(True)
+        else:
+            row.set_tooltip_text("No sound output found")
+    in_background(work, done)
+    return row
+
+
+def brightness_row():
+    code, out = system.run(["/usr/bin/brightnessctl", "-m", "-c", "backlight"])
+    parts = out.split(",")
+    if code != 0 or len(parts) < 4:
+        return None
+    return slider_row("display-brightness", float(parts[3].strip("%\n ")) / 100, lambda v: system.run(
+        ["/usr/bin/brightnessctl", "-c", "backlight", "set", f"{max(3, round(v * 100))}%"]))
+
+
+# --- Settings ---------------------------------------------------------------
+class Settings(Window):
+    PAGES = (("system", "System", "computer"), ("display", "Display", "video-display"),
+             ("sound", "Sound", "audio-volume-high"), ("network", "Network", "network-wireless"),
+             ("bluetooth", "Bluetooth", "bluetooth"), ("gaming", "Gaming", "applications-games"),
+             ("look", "Appearance", "preferences-desktop-theme"), ("region", "Time and language", "preferences-system-time"),
+             ("power", "Power", "battery"), ("care", "Updates and recovery", "system-software-update"))
+
+    def __init__(self, app, page="system"):
+        super().__init__(app, "Settings", 940, 620)
+        self.settings = system.load_settings()
+        root = box(False, 0)
+        side_area, side = box(True, 0, "side"), box(True, 3, margin=12)
+        side.set_size_request(224, -1)
+        side_area.add(side)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
+        self.built, group = set(), None
+        self.tabs = {}
+        for key, title, icon in self.PAGES:
+            tab = Gtk.RadioButton.new_from_widget(group)
+            group = group or tab
+            tab.set_mode(False)
+            inner = box(False, 11)
+            inner.add(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.LARGE_TOOLBAR))
+            inner.add(label(title))
+            tab.add(inner)
+            tab.connect("toggled", lambda w, k=key: w.get_active() and self.show_page(k))
+            side.add(css(tab, "row"))
+            self.tabs[key] = tab
+        root.add(side_area)
+        root.pack_start(self.stack, True, True, 0)
+        self.add(root)
+        self.show_page(page if page in self.tabs else "system")
+        self.tabs.get(page, self.tabs["system"]).set_active(True)
+        self.tabs.get(page, self.tabs["system"]).grab_focus()
+
+    def show_page(self, key):
+        if key not in self.built:
+            title = next(t for k, t, _ in self.PAGES if k == key)
+            page = box(True, 14, margin=26)
+            page.add(label(title, "title"))
+            getattr(self, "page_" + key)(page)
+            self.stack.add_named(scroller(page), key)
+            self.stack.show_all()
+            self.built.add(key)
+        self.stack.set_visible_child_name(key)
+
+    def card(self, page, title, text="", control=None):
+        card = box(False, 14, "card")
+        words = box(True, 3)
+        words.add(label(title, "head"))
+        if text:
+            words.add(label(text, "dim", wrap=True))
+        card.pack_start(words, True, True, 0)
+        if control:
+            control.set_valign(Gtk.Align.CENTER)
+            card.add(control)
+        page.add(card)
+        return card
+
+    def choice(self, options, current, action):
+        combo = Gtk.ComboBoxText()
+        for key, text in options:
+            combo.append(key, text)
+        combo.set_active_id(current)
+        combo.connect("changed", lambda w: action(w.get_active_id()))
+        return combo
+
+    def toggle(self, active, action):
+        item = Gtk.Switch(active=active)
+        item.connect("notify::active", lambda w, _p: action(w.get_active()))
+        return item
+
+    def store(self, **changes):
+        self.settings = system.save_settings(changes)
+
+    def page_system(self, page):
+        info = label("Checking this PC…", wrap=True)
+        card = box(True, 6, "card")
+        card.add(info)
+        page.add(card)
+        def work():
+            import vortex
+            return vortex.report(vortex.profile())
+        in_background(work, lambda r: info.set_text(str(r)))
+        self.card(page, "Driver Manager", "Check hardware, firmware and graphics drivers.",
+                  button("Open", lambda: spawn([f"{LIB}/vortex_drivers.py"])))
+        self.card(page, "Task Manager", "See what is using the processor and memory.",
+                  button("Open", lambda: shell("tasks")))
+
+    def page_display(self, page):
+        outputs = system.parse_xrandr(system.run(["/usr/bin/xrandr", "--query"])[1])
+        for output in outputs:
+            mode, rate = output["current"] or (next(iter(output["modes"]), ""), 60.0)
+            row = box(False, 8)
+            rates = Gtk.ComboBoxText()
+            modes = Gtk.ComboBoxText()
+            for name in output["modes"]:
+                modes.append(name, name)
+            def fill(name, chosen=None, o=output, r=rates):
+                r.remove_all()
+                for value in sorted(o["modes"].get(name, []), reverse=True):
+                    r.append(str(value), f"{value:g} Hz")
+                r.set_active_id(str(chosen)) if chosen else r.set_active(0)
+            modes.set_active_id(mode)
+            fill(mode, rate)
+            modes.connect("changed", lambda w, f=fill: f(w.get_active_id()))
+            row.add(modes)
+            row.add(rates)
+            row.add(button("Apply", lambda o=output, m=modes, r=rates: self.apply_display(
+                o, m.get_active_id(), r.get_active_id()), "suggested"))
+            self.card(page, output["name"] + (" (main)" if output["primary"] else ""),
+                      "Resolution and refresh rate. Choose the highest Hz for smoother games.", row)
+        if not outputs:
+            page.add(label("No display information available.", "dim"))
+        self.card(page, "Several screens", "Arrange screens by dragging them.",
+                  button("Arrange", lambda: spawn(["/usr/bin/arandr"])))
+
+    def apply_display(self, output, mode, rate):
+        if not mode or not rate:
+            return
+        old = output["current"]
+        code, text = system.run(system.display_command(output["name"], mode, rate))
+        if code != 0:
+            message(self, "This mode did not work", text[-300:], Gtk.MessageType.ERROR)
+            return
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True, buttons=Gtk.ButtonsType.YES_NO,
+                                   text="Keep these display settings?",
+                                   secondary_text="Going back in 12 seconds if you do nothing.")
+        css(dialog, "vortex")
+        timer = GLib.timeout_add_seconds(12, lambda: (dialog.response(Gtk.ResponseType.NO), False)[1])
+        keep = dialog.run() == Gtk.ResponseType.YES
+        dialog.destroy()
+        if keep:
+            GLib.source_remove(timer)
+            output["current"] = (mode, float(rate))
+            self.store(display={**self.settings["display"], output["name"]: [mode, float(rate)]})
+        elif old:
+            system.run(system.display_command(output["name"], *old))
+
+    def page_sound(self, page):
+        card = box(True, 8, "card")
+        card.add(label("Volume", "head"))
+        card.add(volume_row())
+        page.add(card)
+        self.card(page, "Speakers, headphones and microphone", "Choose devices and set the volume of each app.",
+                  button("Open mixer", lambda: spawn(["/usr/bin/pavucontrol"])))
+
+    def page_network(self, page):
+        code, out = system.run(["/usr/bin/nmcli", "-t", "-f", "NAME,TYPE", "connection", "show", "--active"])
+        names = [line.split(":")[0] for line in out.splitlines() if ":loopback" not in line]
+        self.card(page, "Connected to " + ", ".join(names) if code == 0 and names else "Not connected", "",
+                  button("Advanced", lambda: spawn(["/usr/bin/nm-connection-editor"])))
+        head = box(False, 8)
+        head.pack_start(label("Wi-Fi networks", "head"), True, True, 0)
+        nets = box(True, 4)
+        def show(result):
+            for old in nets.get_children():
+                old.destroy()
+            found = system.parse_wifi(result[1]) if isinstance(result, tuple) and result[0] == 0 else []
+            for net in found:
+                row = box(False, 12)
+                row.add(label(f"{net['signal']:>3}%", "dim"))
+                row.pack_start(label(net["ssid"], *(["accent"] if net["active"] else [])), True, True, 0)
+                row.add(label("Connected" if net["active"] else "Secured" if net["secure"] else "Open", "dim"))
+                item = Gtk.Button()
+                item.add(row)
+                item.connect("clicked", lambda *_a, n=net: self.join(n, scan))
+                nets.add(css(item, "row"))
+            if not found:
+                nets.add(label("No Wi-Fi networks found. Check that this PC has Wi-Fi and it is on.", "dim"))
+            nets.show_all()
+        def scan():
+            in_background(lambda: system.run(["/usr/bin/nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY",
+                                              "device", "wifi", "list", "--rescan", "yes"], 25), show)
+        head.add(button("Scan", scan))
+        page.add(head)
+        page.add(nets)
+        scan()
+
+    def join(self, net, refresh):
+        if net["active"]:
+            return
+        in_background(lambda: system.run(["/usr/bin/nmcli", "connection", "up", "id", net["ssid"]], 45),
+                      lambda r: refresh() if r[0] == 0 else self.join_new(net, refresh))
+
+    def join_new(self, net, refresh):
+        if net["secure"]:
+            dialog = Gtk.Dialog(title="Connect to " + net["ssid"], transient_for=self, modal=True)
+            css(dialog, "vortex")
+            dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Connect", Gtk.ResponseType.OK)
+            dialog.set_default_response(Gtk.ResponseType.OK)
+            entry = Gtk.Entry(visibility=False, activates_default=True, placeholder_text="Wi-Fi password")
+            area = dialog.get_content_area()
+            area.set_border_width(16)
+            area.add(entry)
+            dialog.show_all()
+            answer, password = dialog.run(), entry.get_text()
+            dialog.destroy()
+            if answer != Gtk.ResponseType.OK:
+                return
+        def work():
+            argv = ["/usr/bin/nmcli", "device", "wifi", "connect", net["ssid"]]
+            if not net["secure"]:
+                return system.run(argv, 60)
+            # --ask reads the password from stdin, so it never appears in the process list.
+            done = subprocess.run(argv[:1] + ["--ask"] + argv[1:], input=password + "\n", text=True,
+                                  capture_output=True, timeout=60)
+            return done.returncode, done.stderr
+        def done(result):
+            if isinstance(result, tuple) and result[0] == 0:
+                refresh()
+            else:
+                message(self, "Could not connect", "Check the password and signal, then try again.")
+        in_background(work, done)
+
+    def page_bluetooth(self, page):
+        if any(Path("/sys/class/bluetooth").glob("hci*")):
+            self.card(page, "Bluetooth devices", "Pair controllers, headphones, keyboards and mice.",
+                      button("Open", lambda: spawn(["/usr/bin/blueman-manager"]), "suggested"))
+        else:
+            page.add(label("No Bluetooth adapter found in this PC.", "dim"))
+
+    def page_gaming(self, page):
+        self.card(page, "Gaming Mode", "Turns on by itself when a game starts and off when it ends: full processor "
+                  "speed, less work for background apps, no desktop effects, quiet notifications and no Wi-Fi "
+                  "power saving. Nothing you have open is closed.")
+        self.card(page, "Show FPS and temperatures", "Adds an overlay to games started from Vortex.",
+                  self.toggle(self.settings["overlay"], lambda on: self.store(overlay=on)))
+        self.card(page, "Steam games", "Use Gaming Mode for every installed Steam game. Close Steam first. Launch "
+                  "options you set yourself are kept.", button("Turn on", self.steam))
+        self.card(page, "Graphics drivers", "NVIDIA cards need NVIDIA's own driver for full speed.",
+                  button("Open", lambda: spawn([f"{LIB}/vortex_drivers.py"])))
+        report = label("Checking…", wrap=True)
+        card = box(True, 6, "card")
+        card.add(label("What this PC supports", "head"))
+        card.add(report)
+        page.add(card)
+        def work():
+            import vortex_gaming
+            return vortex_gaming.format_report(vortex_gaming.scan())
+        in_background(work, lambda r: report.set_text(str(r)))
+
+    def steam(self):
+        def work():
+            import vortex_boost
+            import vortex_library
+            import vortex_steam
+            ids = [g.app_id for g in vortex_library.scan_library() if g.source == "steam"]
+            return vortex_steam.enable(Path.home(), ids, vortex_boost.own_pids)
+        in_background(work, lambda r: message(self, "Steam", str(r) if isinstance(r, Exception)
+                                              else f"Gaming Mode is now on for {r} more game(s)."))
+
+    def page_look(self, page):
+        def effects(value):
+            self.store(effects=value)
+            spawn([EFFECTS, "restart"])
+        self.card(page, "Glass effects", "Transparency, blur and animations. Automatic uses them only when this PC's "
+                  "graphics card can do it easily. They are always off during games.",
+                  self.choice((("auto", "Automatic"), ("on", "On"), ("off", "Off")), self.settings["effects"], effects))
+        def wallpaper():
+            chooser = Gtk.FileChooserNative.new("Choose a picture", self, Gtk.FileChooserAction.OPEN, "Use", "Cancel")
+            pictures = Gtk.FileFilter()
+            pictures.set_name("Pictures")
+            pictures.add_pixbuf_formats()
+            chooser.add_filter(pictures)
+            if chooser.run() == Gtk.ResponseType.ACCEPT:
+                self.store(wallpaper=chooser.get_filename())
+                spawn(["/usr/bin/feh", "--no-fehbg", "--bg-fill", chooser.get_filename()])
+        row = box(False, 8)
+        row.add(button("Choose picture", wallpaper))
+        row.add(button("Vortex", lambda: (self.store(wallpaper=""), spawn(
+            ["/usr/bin/feh", "--no-fehbg", "--bg-fill", system.WALLPAPER]))))
+        self.card(page, "Wallpaper", "", row)
+
+    def page_region(self, page):
+        zones = Gtk.EntryCompletion()
+        store = Gtk.ListStore(str)
+        names = system.run(["/usr/bin/timedatectl", "list-timezones"])[1].split()
+        for name in names:
+            store.append([name])
+        zones.set_model(store)
+        zones.set_text_column(0)
+        zones.set_match_func(lambda _c, key, it: key in store[it][0].casefold())
+        entry = Gtk.Entry(completion=zones, width_chars=22)
+        entry.set_text(system.run(["/usr/bin/timedatectl", "show", "-p", "Timezone", "--value"])[1].strip())
+        def zone():
+            if entry.get_text() not in names:
+                message(self, "Unknown time zone", "Type a city, for example Colombo, and pick it from the list.")
+                return
+            system.ensure_agent()
+            code, text = system.run(["/usr/bin/timedatectl", "set-timezone", entry.get_text()], 60)
+            message(self, "Time zone", "Saved." if code == 0 else text[-200:])
+        row = box(False, 8)
+        row.add(entry)
+        row.add(button("Save", zone))
+        self.card(page, "Time zone", GLib.DateTime.new_now_local().format("Now %H:%M, %e %B %Y"), row)
+        layouts = (("", "System default"), ("us", "English (US)"), ("gb", "English (UK)"), ("lk", "Sinhala"),
+                   ("lk(tam_unicode)", "Tamil (Sri Lanka)"), ("in", "Indian"), ("de", "German"), ("fr", "French"),
+                   ("es", "Spanish"), ("pt", "Portuguese"), ("ru", "Russian"), ("ara", "Arabic"))
+        def keyboard(value):
+            self.store(keyboard=value)
+            # English stays available: Alt+Shift switches between the two.
+            extra = [] if value in ("", "us") else ["-option", "", "-option", "grp:alt_shift_toggle"]
+            system.run(["/usr/bin/setxkbmap", f"us,{value}" if value not in ("", "us") else "us", *extra])
+        self.card(page, "Keyboard", "Alt+Shift switches between this layout and English.",
+                  self.choice(layouts, self.settings["keyboard"], keyboard))
+
+    def page_power(self, page):
+        def screen_off(value):
+            self.store(screen_off_minutes=int(value))
+            seconds = str(int(value) * 60)
+            system.run(["/usr/bin/xset", "s", seconds, "dpms", seconds, seconds, seconds])
+        current = str(self.settings["screen_off_minutes"])
+        self.card(page, "Turn off the screen after", "", self.choice(
+            (("5", "5 minutes"), ("10", "10 minutes"), ("30", "30 minutes"), ("0", "Never")), current, screen_off))
+        for battery in sorted(Path("/sys/class/power_supply").glob("BAT*")):
+            read = lambda n, b=battery: (b / n).read_text().strip() if (b / n).exists() else "?"  # noqa: E731
+            self.card(page, f"Battery {read('capacity')}%", read("status"))
+
+    def page_care(self, page):
+        self.card(page, "Updates", "Check for security and driver updates. Nothing downloads until you say so.",
+                  button("Open", lambda: shell("updates"), "suggested"))
+        self.card(page, "Restore points", "Go back to how the system was before a change.",
+                  button("Open", lambda: shell("recovery")))
+        self.card(page, "Software", "Install or remove apps and game stores.",
+                  button("Open", lambda: shell("software")))
+
+
+# --- Task Manager -----------------------------------------------------------
+class Tasks(Window):
+    def __init__(self, app):
+        super().__init__(app, "Task Manager", 720, 560)
+        self.sampler, self.rows = system.Sampler(), {}
+        root = box(True, 12, margin=16)
+        top = box(False, 12)
+        self.cpu, self.ram = label("", "title"), label("", "title")
+        for title, value in (("Processor", self.cpu), ("Memory", self.ram)):
+            card = box(True, 2, "card")
+            card.add(label(title, "dim"))
+            card.add(value)
+            top.pack_start(card, True, True, 0)
+        root.add(top)
+        self.store = Gtk.ListStore(str, float, float, int, bool)
+        view = Gtk.TreeView(model=self.store, search_column=0)
+        for index, (title, form) in enumerate((("Name", None), ("Processor %", "{:.1f}"), ("Memory (MiB)", "{:.0f}"))):
+            cell = Gtk.CellRendererText(xalign=0 if index == 0 else 1)
+            column = Gtk.TreeViewColumn(title, cell, sensitive=4)
+            column.set_expand(index == 0)
+            column.set_sort_column_id(index)
+            if form:
+                column.set_cell_data_func(cell, lambda _c, r, m, i, d: r.set_property(
+                    "text", d[1].format(m[i][d[0]])), (index, form))
+            else:
+                column.add_attribute(cell, "text", 0)
+            view.append_column(column)
+        self.store.set_sort_column_id(2, Gtk.SortType.DESCENDING)
+        self.view = view
+        root.pack_start(scroller(view), True, True, 0)
+        foot = box(False, 8)
+        foot.pack_start(label("System programs are grey and cannot be ended here.", "dim"), True, True, 0)
+        foot.add(button("End task", self.end, "danger"))
+        root.add(foot)
+        self.add(root)
+        self.refresh()
+        self.timer = GLib.timeout_add_seconds(2, self.refresh)
+        self.connect("destroy", lambda *_: GLib.source_remove(self.timer))
+
+    def refresh(self):
+        rows = {r["pid"]: r for r in self.sampler.sample()}
+        for row in list(self.store):
+            new = rows.pop(row[3], None)
+            if new is None or new["name"] != row[0]:
+                self.store.remove(row.iter)
+                if new:
+                    rows[new["pid"]] = new
+            else:
+                self.store.set(row.iter, [1, 2], [new["cpu"], new["mib"]])
+                self.rows[new["pid"]] = new
+        for pid, new in rows.items():
+            self.store.append([new["name"], new["cpu"], new["mib"], pid, system.may_end(new, os.getuid())])
+            self.rows[pid] = new
+        total, used = self.sampler.memory()
+        self.cpu.set_text(f"{self.sampler.cpu}%")
+        self.ram.set_text(f"{used:,} of {total:,} MiB")
+        return True
+
+    def end(self):
+        model, chosen = self.view.get_selection().get_selected()
+        if not chosen or not model[chosen][4]:
+            message(self, "Task Manager", "Select one of your own programs first.")
+            return
+        row = self.rows[model[chosen][3]]
+        if not ask(self, f"End {row['name']}?", "Unsaved work in it will be lost."):
+            return
+        self.signal(row, signal.SIGTERM)
+        def force():
+            if system.same_process(row) and ask(self, f"{row['name']} is not closing",
+                                                "Force it to stop?"):
+                self.signal(row, signal.SIGKILL)
+            return False
+        GLib.timeout_add_seconds(5, force)
+
+    def signal(self, row, number):
+        if system.same_process(row):
+            try:
+                os.kill(row["pid"], number)
+            except OSError as error:
+                message(self, "Task Manager", str(error))
+
+
+# --- windows that run an administrator action --------------------------------
+class AdminWindow(Window):
+    """Shared: run one vortex_admin action and show its progress."""
+
+    def progress_area(self):
+        self.log = Gtk.TextView(editable=False, cursor_visible=False, monospace=True, left_margin=8, right_margin=8)
+        self.log_area = scroller(self.log, 120)
+        self.log_area.set_vexpand(False)
+        self.log_area.set_no_show_all(True)
+        self.spinner = Gtk.Spinner()
+        return self.log_area
+
+    def admin(self, args, done):
+        self.set_deletable(False)
+        self.body.set_sensitive(False)
+        self.spinner.start()
+        self.log_area.set_no_show_all(False)
+        self.log_area.show_all()
+        self.log.get_buffer().set_text("")
+        result = {"json": None, "tail": []}
+        def line(text):
+            if text.startswith("JSON "):
+                result["json"] = json.loads(text[5:])
+                return False
+            result["tail"] = (result["tail"] + [text])[-6:]
+            buffer = self.log.get_buffer()
+            buffer.insert(buffer.get_end_iter(), text + "\n")
+            self.log.scroll_to_iter(buffer.get_end_iter(), 0, False, 0, 0)
+            return False
+        def work():
+            system.ensure_agent()
+            process = subprocess.Popen(ADMIN + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                       text=True, errors="replace")
+            for text in process.stdout:
+                GLib.idle_add(line, text.rstrip("\n"))
+            return process.wait()
+        def finish(code):
+            self.set_deletable(True)
+            self.body.set_sensitive(True)
+            self.spinner.stop()
+            if code == 0:
+                done(result["json"])
+            elif code in (126, 127):
+                message(self, "Not changed", "Administrator approval was cancelled.")
+            else:
+                message(self, "That did not work", "\n".join(result["tail"][-3:]) or str(code), Gtk.MessageType.ERROR)
+        in_background(work, finish)
+
+
+class Software(AdminWindow):
+    def __init__(self, app):
+        super().__init__(app, "Software", 860, 620)
+        root = box(True, 12, margin=20)
+        head = box(False, 10)
+        head.pack_start(label("Software", "title"), True, True, 0)
+        log = self.progress_area()
+        head.add(self.spinner)
+        self.search = Gtk.SearchEntry(placeholder_text="Search")
+        self.search.connect("search-changed", lambda *_: self.fill())
+        head.add(self.search)
+        root.add(head)
+        if live():
+            root.add(label("You are trying Vortex OS from a USB stick. Install it to a disk to add software.", "accent"))
+        self.body = box(True, 10)
+        root.pack_start(scroller(self.body), True, True, 0)
+        root.add(log)
+        self.add(root)
+        with open("/usr/share/vortex/software.json", encoding="utf-8") as handle:
+            self.items = json.load(handle)["software"]
+        self.fill()
+
+    def installed(self):
+        apt = system.run(["/usr/bin/dpkg-query", "-W", "-f", "${db:Status-Abbrev}${Package}\n",
+                          *[i["targets"][0] for i in self.items if i["kind"] == "apt"]])[1]
+        flat = system.run(["/usr/bin/flatpak", "list", "--app", "--columns=application"])[1]
+        return {line[3:] for line in apt.splitlines() if line.startswith("ii ")} | set(flat.split())
+
+    def fill(self):
+        for old in self.body.get_children():
+            old.destroy()
+        have, group = self.installed(), None
+        for item in self.items:
+            if not system.matches(self.search.get_text(), item["name"], item["summary"], item["group"]):
+                continue
+            if item["group"] != group:
+                group = item["group"]
+                self.body.add(label(group, "head"))
+            card = box(False, 14, "card")
+            icon = Gtk.Image.new_from_icon_name(item["icon"], Gtk.IconSize.DIALOG)
+            icon.set_pixel_size(40)
+            card.add(icon)
+            words = box(True, 2)
+            words.add(label(item["name"], "head"))
+            words.add(label(item["summary"], "dim", wrap=True))
+            card.pack_start(words, True, True, 0)
+            present = item["targets"][0] in have
+            action = button("Remove" if present else "Install",
+                            lambda i=item, p=present: self.change(i, p), *([] if present else ["suggested"]))
+            action.set_valign(Gtk.Align.CENTER)
+            action.set_sensitive(not live())
+            card.add(action)
+            self.body.add(card)
+        self.body.show_all()
+
+    def change(self, item, present):
+        text = "Your files stay on this PC." if present else (
+            "This downloads the app and what it needs."
+            + (" It comes from Flathub." if item["kind"] == "flatpak" else " It comes from Debian."))
+        if ask(self, f"{'Remove' if present else 'Install'} {item['name']}?", text):
+            self.admin(["remove" if present else "install", item["id"]], lambda _r: self.fill())
+
+
+class Updates(AdminWindow):
+    def __init__(self, app):
+        super().__init__(app, "Updates", 700, 540)
+        root = box(True, 12, margin=22)
+        head = box(False, 10)
+        head.pack_start(label("Updates", "title"), True, True, 0)
+        log = self.progress_area()
+        head.add(self.spinner)
+        root.add(head)
+        root.add(label("Vortex makes a restore point before it updates, so you can go back. Nothing is downloaded "
+                       "until you press a button.", "dim", wrap=True))
+        self.body = box(True, 10)
+        actions = box(False, 8)
+        actions.add(button("Check for updates", self.check))
+        self.go = button("Update now", self.update, "suggested")
+        self.go.set_sensitive(False)
+        actions.add(self.go)
+        self.body.add(actions)
+        self.list = box(True, 4)
+        self.body.pack_start(scroller(self.list), True, True, 0)
+        root.pack_start(self.body, True, True, 0)
+        root.add(log)
+        self.add(root)
+        if live():
+            self.body.set_sensitive(False)
+            root.add(label("Updates work after you install Vortex OS to a disk.", "accent"))
+
+    def check(self):
+        self.admin(["refresh"], self.show)
+
+    def show(self, found):
+        for old in self.list.get_children():
+            old.destroy()
+        found = found or []
+        secure = sum(u["security"] for u in found)
+        self.list.add(label(f"{len(found)} updates, {secure} of them for security" if found
+                            else "This PC is up to date.", "head"))
+        for item in sorted(found, key=lambda u: not u["security"]):
+            self.list.add(label(f"{item['package']}  {item['version']}" + ("  ·  security" if item["security"] else ""),
+                                *(["accent"] if item["security"] else [])))
+        self.go.set_sensitive(bool(found))
+        self.list.show_all()
+
+    def update(self):
+        if ask(self, "Update now?", "Close your games first. Keep the PC on until it finishes."):
+            self.admin(["update"], lambda _r: (self.show([]), message(
+                self, "Updated", "Restart when it suits you to use the new versions.")))
+
+
+class Recovery(AdminWindow):
+    def __init__(self, app):
+        super().__init__(app, "Recovery", 700, 520)
+        root = box(True, 12, margin=22)
+        head = box(False, 10)
+        head.pack_start(label("Recovery", "title"), True, True, 0)
+        log = self.progress_area()
+        head.add(self.spinner)
+        root.add(head)
+        root.add(label("A restore point saves the system, drivers and installed apps. Your personal files and saves "
+                       "are never changed. If the desktop does not start, choose Vortex Recovery in the boot menu "
+                       "when the PC turns on.", "dim", wrap=True))
+        self.body = box(True, 10)
+        self.body.add(button("Create restore point", lambda: self.admin(["snapshot"], lambda _r: self.load())))
+        self.list = box(True, 8)
+        self.body.pack_start(scroller(self.list), True, True, 0)
+        root.pack_start(self.body, True, True, 0)
+        root.add(log)
+        self.add(root)
+        if live():
+            self.body.set_sensitive(False)
+            self.list.add(label("Available after you install Vortex OS to a disk.", "accent"))
+        else:
+            self.list.add(button("Show restore points", self.load))
+
+    def load(self):
+        self.admin(["snapshots"], self.show)
+
+    def show(self, points):
+        for old in self.list.get_children():
+            old.destroy()
+        if points is None:
+            self.list.add(label("This installation uses a disk format without restore points.", "dim"))
+        for point in points or []:
+            name = point["name"]
+            card = box(False, 8, "card")
+            words = box(True, 2)
+            words.add(label(f"{name[:4]}-{name[4:6]}-{name[6:8]}  {name[9:11]}:{name[11:13]}", "head"))
+            words.add(label(point["comment"] or "Restore point", "dim"))
+            card.pack_start(words, True, True, 0)
+            card.add(button("Restore", lambda n=name: self.restore(n), "suggested"))
+            card.add(button("Delete", lambda n=name: ask(self, "Delete this restore point?", "This cannot be undone.")
+                            and self.admin(["snapshot-delete", n], lambda _r: self.load()), "danger"))
+            self.list.add(card)
+        if points == []:
+            self.list.add(label("No restore points yet.", "dim"))
+        self.list.show_all()
+
+    def restore(self, name):
+        if ask(self, "Restore the system?", "Apps and drivers go back to this point after a restart. "
+               "Personal files stay as they are."):
+            self.admin(["restore", name], lambda _r: ask(self, "Restart now?", "The restored system starts next.")
+                       and spawn(["/usr/bin/systemctl", "reboot"]))
+
+
+class Welcome(Window):
+    def __init__(self, app):
+        super().__init__(app, "Welcome to Vortex OS", 720, 500)
+        root = box(True, 16, margin=30)
+        root.add(label("Welcome to Vortex OS", "title"))
+        if live():
+            root.add(label("You are running from the USB stick. Your PC has not been changed.", wrap=True))
+            choices = (
+                ("Try it first", "Play the included games and check your screen, sound and Wi-Fi.", "Play",
+                 lambda: spawn(["/usr/local/bin/vortex"]), ()),
+                ("Install Vortex OS", "Next to Windows or on its own disk. Back up your files first.", "Install",
+                 lambda: spawn(["/usr/local/bin/vortex-install"]), ("suggested",)),
+                ("Check your hardware", "See whether your graphics, sound and network are ready.", "Check",
+                 lambda: spawn([f"{LIB}/vortex_drivers.py"]), ()))
+        else:
+            root.add(label("Three quick steps and you are ready to play.", wrap=True))
+            choices = (
+                ("1. Graphics driver", "NVIDIA cards need NVIDIA's own driver. AMD and Intel are ready.", "Open",
+                 lambda: spawn([f"{LIB}/vortex_drivers.py"]), ("suggested",)),
+                ("2. Your games", "Open Steam, or add Epic and GOG with Heroic from Software.", "Software",
+                 lambda: shell("software"), ()),
+                ("3. Updates", "Get the newest security fixes.", "Updates", lambda: shell("updates"), ()))
+        for title, text, action, run, classes in choices:
+            card = box(False, 14, "card")
+            words = box(True, 3)
+            words.add(label(title, "head"))
+            words.add(label(text, "dim", wrap=True))
+            card.pack_start(words, True, True, 0)
+            item = button(action, run, *classes)
+            item.set_valign(Gtk.Align.CENTER)
+            card.add(item)
+            root.add(card)
+        root.pack_end(button("Close", self.close), False, False, 0)
+        self.add(root)
+
+
+WINDOWS = {"start": StartMenu, "quick": Quick, "settings": Settings, "tasks": Tasks, "software": Software,
+           "updates": Updates, "recovery": Recovery, "welcome": Welcome}
+
+
+def main(argv):
+    name = argv[1] if len(argv) > 1 else "start"
+    if name not in WINDOWS:
+        print(__doc__.strip())
+        return 2
+    if os.geteuid() == 0:
+        print("Open this as a normal user.", file=sys.stderr)
+        return 1
+    app = Gtk.Application(application_id="org.vortex.Shell." + name)
+    def activate(_app):
+        existing = app.get_windows()
+        if existing:                  # second click: popups close, windows come forward
+            existing[0].close() if name in ("start", "quick") else existing[0].present()
+            return
+        install_css()
+        window = WINDOWS[name](app, *(argv[2:3] if name == "settings" else []))
+        window.show_all()
+        window.present_with_time(Gdk.CURRENT_TIME)
+    app.connect("activate", activate)
+    return app.run([argv[0]])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

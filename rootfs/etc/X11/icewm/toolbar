@@ -1,4 +1,6 @@
-# Vortex OS v0.2 quick-launch buttons next to the start button.
+# Vortex taskbar buttons. The first one is the Start button.
+prog "Start" vortex /usr/local/bin/vortex-shell start
 prog "Vortex Play" applications-games /usr/local/bin/vortex
-prog "Web browser" web-browser /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/firefox-esr
 prog "Files" system-file-manager /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/pcmanfm
+prog "Web browser" web-browser /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/firefox-esr
+prog "Quick settings and notifications" preferences-system-notifications /usr/local/bin/vortex-shell quick

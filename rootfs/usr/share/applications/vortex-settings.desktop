@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Change display, sound, network, games and more
+Exec=/usr/local/bin/vortex-shell settings
+Icon=preferences-system
+Categories=Settings;
+Terminal=false

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Comment=See and end running programs
+Exec=/usr/local/bin/vortex-shell tasks
+Icon=utilities-system-monitor
+Categories=System;Monitor;
+Terminal=false

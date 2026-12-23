@@ -1,11 +1,5 @@
 #!/bin/sh
-# Vortex OS v0.2: run once per login by icewm-session.
-# Solid background from the X server: no wallpaper process stays in memory.
+# Run once per login by icewm-session. vortex-session sets the wallpaper,
+# keyboard and effects, then exits; it leaves no process of its own.
 /usr/bin/xsetroot -solid '#080E19'
-# Vortex Play starts the network icon only on profiles that keep it, then
-# opens the launcher. The launcher can be closed while a game runs.
-# Installed sessions need an authentication agent for privileged APT actions.
-if ! grep -qw 'boot=live' /proc/cmdline; then
-    /usr/bin/lxpolkit &
-fi
-/usr/local/bin/vortex --session &
+/usr/local/bin/vortex-session &

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Updates
+Comment=Security and driver updates
+Exec=/usr/local/bin/vortex-shell updates
+Icon=system-software-update
+Categories=System;
+Terminal=false
