@@ -318,3 +318,21 @@ driver check ran next to other services that take longer, so the whole start did
 **Memory for a game.** With a program holding 2.3 GB in the background, Gaming Mode raised free memory
 from 533 to 2,357 MB in 2.2 seconds. The test data compresses easily; real programs give less. With
 Firefox and four tabs open 3 GB were still free, so nothing was compressed, as intended.
+
+**Idle memory did not change.** 0.5 and 0.6 ran side by side, installed on disk, with the Welcome window
+already seen, 390 seconds after power-on, two starts each:
+
+| PC memory | 0.5 | 0.6 |
+|---|---|---|
+| 2 GB | 187.5 and 187.4 MiB | 187.7 and 187.3 MiB |
+| 4 GB | 223.8 and 223.3 MiB | 221.6 and 221.8 MiB |
+| 8 GB | 298.0 and 298.3 MiB | 291.6 and 294.9 MiB |
+
+The higher numbers in the 0.5 section were taken with the Welcome window open.
+
+**ISO check.** `Vortex-0.6-amd64.iso`, SHA-256
+`174d39b351177ac870c0ee984ced86a0d5f09efb12abb7cbdbac8705f001a805`: starts with BIOS, UEFI and Secure
+Boot; installed on an empty BIOS disk and, with Secure Boot, next to a stand-in Windows disk, whose
+files and boot loader were unchanged afterwards; both installations started without a failed service
+and played an included game from the Games window. Not tested: real PCs, graphics cards, Wi-Fi,
+Bluetooth, commercial games.
