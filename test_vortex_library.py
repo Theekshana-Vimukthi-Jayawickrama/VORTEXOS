@@ -98,7 +98,7 @@ class LibraryTests(unittest.TestCase):
 
     def test_build_installs_library_module(self):
         build = Path("build.sh").read_text()
-        self.assertIn("/usr/local/lib/vortex/vortex_library.py", build)
+        self.assertIn('for module in "$src"/vortex*.py; do', build)
 
 
 if __name__ == "__main__":

@@ -89,9 +89,10 @@ packages and are ignored:
 
 What does start at login, from `/etc/X11/icewm/startup`:
 
-1. `xsetroot -solid '#080E19'` (sets the background colour and exits);
-2. `vortex --session`: starts `nm-applet` on Mid, High and Laptop, then
-   opens Vortex Play (which can be closed).
+1. `xsetroot` sets the background colour and exits;
+2. `vortex-session` applies the user's settings and exits. It starts picom on
+   PCs with a real GPU, `lxpolkit` on installed systems (the password window),
+   and Welcome in the live session or on the first login.
 
 `icewm-session` itself runs with `--nobg --notray`, so no wallpaper process.
 The session file is `/usr/share/xsessions/vortex.desktop` and LightDM uses it
@@ -156,3 +157,15 @@ same fixed offline operation. No arguments, package actions or network access
 are delegated to this launcher. vortex-drivers.desktop opens the unprivileged
 manager. nvidia.sources and backports.sources are explicit opt-in APT source
 lists for the corresponding administrator operations.
+
+## 0.5 image files
+
+| File | Role |
+|---|---|
+| `vortex-install`, `vortex-screenshot` | start the installer; Print key |
+| `vortex-install.desktop`, `vortex-settings.desktop`, `vortex-tasks.desktop`, `vortex-software.desktop`, `vortex-updates.desktop`, `vortex-recovery.desktop`, `vortex-welcome.desktop` | Start menu entries |
+| `vortex-netboost`, `org.vortex.admin.policy` | Wi-Fi power saving during games; administrator actions |
+
+Removed by the installer on a real disk: live-boot, live-config, Calamares and
+the live polkit rule. Turned back on: `fstrim.timer`, `dpkg-db-backup.timer`,
+`logrotate.timer`.

@@ -1,0 +1,118 @@
+"""Static checks on the desktop, installer and policy files."""
+import ast
+import json
+import re
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import vortex_admin
+import vortex_system
+
+ROOT = Path(__file__).parent
+FS = ROOT / "rootfs"
+
+
+def text(path):
+    return (FS / path).read_text(encoding="utf-8")
+
+
+class Desktop(unittest.TestCase):
+    def test_python_files_parse(self):
+        for path in ROOT.glob("*.py"):
+            ast.parse(path.read_text(encoding="utf-8"))
+
+    def test_menu_entries_open_existing_windows(self):
+        shell = (ROOT / "vortex_shell.py").read_text(encoding="utf-8")
+        windows = set(re.findall(r'"(\w+)": [A-Z]\w+', shell[shell.index("WINDOWS = {"):].split("}")[0]))
+        self.assertGreaterEqual(windows, {"start", "quick", "settings", "tasks", "software",
+                                          "updates", "recovery", "welcome"})
+        used = set()
+        for path in list((FS / "usr/share/applications").glob("*.desktop")) + [
+                FS / "etc/X11/icewm/keys", FS / "etc/X11/icewm/toolbar"]:
+            used |= set(re.findall(r"vortex-shell (\w+)", path.read_text(encoding="utf-8")))
+        self.assertLessEqual(used, windows)
+        for page in re.findall(r'\("(\w+)", "[^"]+", "[\w-]+"\)', shell[shell.index("PAGES = "):shell.index("def __init__(self, app, page=")]):
+            self.assertIn(f"def page_{page}(", shell)
+
+    def test_shell_actions_are_allowed_admin_actions(self):
+        shell = (ROOT / "vortex_shell.py").read_text(encoding="utf-8")
+        for name in re.findall(r'self\.admin\(\["([\w-]+)"', shell):
+            self.assertIn(name, vortex_admin.ACTIONS)
+
+    def test_password_never_on_command_line(self):
+        shell = (ROOT / "vortex_shell.py").read_text(encoding="utf-8")
+        self.assertIn('input=password + "\\n"', shell)
+        self.assertNotIn('"password", password', shell)
+
+    def test_software_catalogue(self):
+        items = vortex_admin.catalog(FS / "usr/share/vortex/software.json")
+        for item in items.values():
+            for key in ("name", "group", "icon", "summary"):
+                self.assertTrue(item[key], item["id"])
+
+    def test_no_background_programs_from_desktop(self):
+        session = (ROOT / "vortex_session.py").read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r'spawn\(\["(/usr/bin/[\w-]+)"', session)), set())
+
+    def test_gaming_mode_hooks(self):
+        ini = text("etc/gamemode.ini")
+        self.assertIn("start=/usr/local/bin/vortex-boost start", ini)
+        self.assertIn("end=/usr/local/bin/vortex-boost end", ini)
+        # Without the group GameMode's CPU boost silently does nothing.
+        self.assertIn("name: gamemode", text("etc/calamares/modules/users.conf"))
+        self.assertIn("render,input,gamemode", (ROOT / "build.sh").read_text())
+        self.assertIn("groupadd --system gamemode", (ROOT / "tools/image-hook.sh").read_text())
+
+
+class Policies(unittest.TestCase):
+    def test_only_harmless_actions_need_no_password(self):
+        free = set()
+        for path in (FS / "usr/share/polkit-1/actions").glob("*.policy"):
+            for action in ET.parse(path).getroot().iter("action"):
+                self.assertEqual(action.find("defaults/allow_any").text, "no")
+                if action.find("defaults/allow_active").text == "yes":
+                    free.add(action.get("id"))
+        self.assertEqual(free, {"org.vortex.probe", "org.vortex.netboost"})
+
+    def test_live_rule_is_limited_and_removed(self):
+        rule = text("usr/share/polkit-1/rules.d/49-vortex-live.rules")
+        self.assertIn("boot=live", rule)
+        self.assertEqual(re.findall(r'action.id == "([^"]+)"', rule), ["com.github.calamares.calamares.pkexec.run"])
+        self.assertIn("49-vortex-live.rules", text("usr/local/lib/vortex/vortex-finish-install"))
+
+    def test_netboost_takes_only_two_words(self):
+        script = text("usr/local/lib/vortex/vortex-netboost")
+        self.assertIn("*) exit 2", script)
+        self.assertNotIn("$2", script)
+
+
+class Installer(unittest.TestCase):
+    def test_every_step_is_configured(self):
+        settings = text("etc/calamares/settings.conf")
+        steps = re.findall(r"^  - ([\w@]+)$", settings, re.M)
+        for step in ("partition", "mount", "unpackfs", "users", "bootloader", "umount"):
+            self.assertIn(step, steps)
+        self.assertLess(steps.index("shellprocess@vortex"), steps.index("bootloader"))
+        for name in ("welcome", "partition", "mount", "unpackfs", "users", "bootloader"):
+            self.assertTrue((FS / f"etc/calamares/modules/{name}.conf").is_file())
+
+    def test_layout_matches_recovery(self):
+        mount = text("etc/calamares/modules/mount.conf")
+        self.assertIn("{ mountPoint: /, subvolume: /@ }", mount)
+        self.assertIn("{ mountPoint: /home, subvolume: /@home }", mount)
+
+    def test_dual_boot(self):
+        self.assertIn("GRUB_DISABLE_OS_PROBER=false", text("etc/default/grub.d/50-vortex.cfg"))
+        packages = (ROOT / "packages.list").read_text().split()
+        for name in ("os-prober", "ntfs-3g", "shim-signed", "grub-efi-amd64-signed", "grub-pc-bin"):
+            self.assertIn(name, packages)
+
+    def test_version_everywhere(self):
+        import vortex
+        self.assertIn(f'version: "{vortex.VERSION}"', text("etc/calamares/branding/vortex/branding.desc"))
+        self.assertIn(f"version={vortex.VERSION}\n", (ROOT / "build.sh").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

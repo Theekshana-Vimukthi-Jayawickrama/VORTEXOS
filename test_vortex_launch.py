@@ -153,7 +153,7 @@ class LibraryLaunchTests(unittest.TestCase):
 class BuildTests(unittest.TestCase):
     def test_build_installs_launch_module(self):
         build = Path("build.sh").read_text()
-        self.assertIn("/usr/local/lib/vortex/vortex_launch.py", build)
+        self.assertIn('for module in "$src"/vortex*.py; do', build)
 
     def test_pass_env_carries_launch_environment(self):
         # systemd-run drops env not in PASS_ENV before the game starts.

@@ -1,4 +1,4 @@
-# Vortex OS v0.2 architecture: Low-RAM Foundation
+# Vortex OS architecture
 
 v0.2 rebuilds the v0.1 live kit around one goal: **leave almost all RAM to the
 game**, on PCs from 2 GB legacy machines to 16 GB+ systems, without trading
@@ -63,16 +63,54 @@ Xfce's spread comes from xfwm4's compositor (about 10 MiB without it,
   PCs, Xfce would cost about 140 MiB of desktop for features games do not use.
   It could return later as an optional session.
 
-Trade-offs, accepted for v0.2:
+Changed in 0.5: the trade-offs of 0.2 (no compositor, no notifications, no
+common settings, no screen lock) are solved by the Vortex shell below, without
+adding a permanent process on weak PCs.
 
-- No compositor, so windowed video can tear on the desktop. Fullscreen games
-  are unaffected; most bypass the compositor anyway.
-- No desktop icons and no notification pop-ups.
-- Settings are separate small tools opened from the menu (Sound: pavucontrol,
-  Displays: arandr, Network: nm-applet / nm-connection-editor, Bluetooth:
-  blueman-manager). Brightness and volume keys work through `brightnessctl`
-  and `wpctl`. Lid close and power button are handled by systemd-logind.
-- No screen locker (as in v0.1, which had autologin and no lock either).
+## Vortex shell and glass effects (0.5)
+
+IceWM still manages windows and draws the taskbar. Everything else is one
+program, `vortex_shell.py`, started on demand and gone when its window closes:
+Start menu, quick settings and notifications, Settings, Task Manager, Software,
+Updates, Recovery and Welcome. Logic without a GUI lives in `vortex_system.py`
+so it can be tested alone.
+
+| Part | How it works | Memory when not in use |
+|---|---|---|
+| Glass (transparency, blur, rounded corners, animations) | picom with `picom.conf`; `vortex-effects` starts it only if OpenGL runs on a real GPU and the profile is Low or better; Settings can force on or off | none if off |
+| During games | Gaming Mode stops picom; fullscreen windows bypass it even before that | none |
+| Notifications | dunst (`dunstrc`), started by D-Bus at the first notification | none until then |
+| Start menu and apps | GTK 3 windows | none |
+| Look | `default.theme`, title buttons `closeA.xpm`, `closeI.xpm`, `maximizeA.xpm`, `maximizeI.xpm`, `minimizeA.xpm`, `minimizeI.xpm`, `restoreA.xpm`, `restoreI.xpm`, `theme`, `wallpaper.png`, `vortex.svg`, `settings.ini`; original artwork from `tools/make-artwork.py` | wallpaper pixmap only |
+
+`vortex-session` (`vortex_session.py`) runs once at login: wallpaper, saved
+display mode, keyboard, screen timeout, effects, the password agent on
+installed systems and the first-run Welcome window. Then it exits.
+
+## Installer, updates and restore points (0.5)
+
+The ISO is both the live system and the installer (Calamares). It copies
+`filesystem.squashfs`, so it works offline. Files: `settings.conf`,
+`welcome.conf`, `locale.conf`, `keyboard.conf`, `partition.conf`, `mount.conf`,
+`unpackfs.conf`, `machineid.conf`, `fstab.conf`, `users.conf`,
+`displaymanager.conf`, `shellprocess-vortex.conf`, `bootloader.conf`,
+`umount.conf`, `finished.conf`, branding `branding.desc`, `show.qml`,
+`stylesheet.qss`, `logo.png`, `welcome.png`.
+
+- The disk page selects nothing by itself. "Install alongside" shrinks Windows;
+  `50-vortex.cfg` turns on os-prober so Windows is in the boot menu.
+- Btrfs by default: `@` (system), `@home`, `@log`, `@cache`. ext4 is offered
+  too, without restore points.
+- `vortex-finish-install` removes the live parts and the installer.
+- `vortex_recovery.py` makes restore points of `@` and `41_vortex_recovery`
+  lists them in the boot menu, so a broken driver or update can be undone when
+  the desktop does not start. Personal files are never part of one.
+- `vortex_admin.py` is the only program that changes the system. It runs
+  through polkit (`org.vortex.admin.policy`), knows a fixed list of actions and
+  installs only what `software.json` names. Updates and driver changes make a
+  restore point first.
+- `49-vortex-live.rules` lets the live user start the installer; it checks for
+  a live boot and is deleted during installation.
 
 ## What runs at idle (measured in the VM)
 
@@ -90,13 +128,37 @@ PSS where the live user may read it). Identical at 2, 4 and 8 GB.
 | System | agetty on tty1 | <1 MiB | text-console login prompt (no automatic login) |
 | User | systemd --user, dbus-daemon (session) | 12 + 4 MiB RSS | session services |
 | User | icewm + icewm-session | 6 MiB PSS + 3 MiB RSS | desktop |
-| User | Vortex Play | 21–22 MiB PSS | closes itself when a game starts on low profiles |
-| User | nm-applet | 61 MiB PSS when running | **only Mid, High and Laptop** start it at login; others use "Wi-Fi & network" in Vortex Play or the menu |
+| User | Vortex Play | none | not opened at login since 0.5 (it measured 21–22 MiB) |
+| User | nm-applet | none | not started since 0.5: Settings has a Wi-Fi page (it measured 61 MiB) |
 
 Not running at idle (measured): PipeWire and WirePlumber (start on first
 sound, about 19 MiB PSS together), polkitd (it was started by nm-applet
 before nm-applet became on-demand), udisks2, upower, gvfs, gamemoded,
 blueman. The full audit is in [SERVICES.md](SERVICES.md).
+
+## Gaming Mode for every game (0.5)
+
+GameMode calls `vortex-boost start` when the first game registers and
+`vortex-boost end` when the last one exits (`gamemode.ini`). This covers games
+started by Steam, Heroic, Lutris and Wine, not only from Vortex Play. Steam
+games use it through the launch option `vortex-game %command%`; Settings →
+Gaming adds that to all installed games that have no options yet
+(`vortex_steam.py`, with a backup).
+
+| While a game runs | Undone afterwards |
+|---|---|
+| CPU governor `performance` (GameMode helper) | yes |
+| Background apps: CPU weight 50 → 10 | yes |
+| Glass effects stopped | started again only if they were on |
+| Notifications paused | only if they were not already paused |
+| Screen blanking off | yes |
+| Wi-Fi power saving off (`vortex-netboost`) | yes, per device |
+| Two-GPU laptops: the game runs on the faster GPU | per game |
+
+Before 0.5 the CPU governor never changed: GameMode's helper only works for
+members of the `gamemode` group and no user was in it. Build and installer now
+add it. `91-vortex-gaming.conf` raises `vm.max_map_count`, which many large
+Windows games need. No program the user opened is closed.
 
 ## Gaming Mode (automatic, reversible)
 
@@ -232,7 +294,7 @@ The ISO works with no network. Nothing downloads in the background:
 |---|---|
 | `/usr/share/xsessions/vortex.desktop` | the "Vortex" session: `icewm-session --nobg --notray` |
 | `/etc/lightdm/lightdm.conf.d/50-vortex.conf` | log in to the Vortex session |
-| `/etc/X11/icewm/startup` | solid background via `xsetroot`, then `vortex --session` |
+| `/etc/X11/icewm/startup` | solid background via `xsetroot`, then `vortex-session` |
 | `/etc/X11/icewm/preferences` | no polling taskbar monitors; battery and clock on |
 | `/etc/X11/icewm/menu`, `toolbar`, `keys` | fixed-path commands, no shell |
 

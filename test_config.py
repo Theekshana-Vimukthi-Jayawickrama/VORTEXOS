@@ -13,6 +13,11 @@ ROOT = Path(__file__).parent
 FS = ROOT / "rootfs"
 
 
+def recipe():
+    """The build script plus the hook it runs inside the image."""
+    return text("build.sh") + text("tools/image-hook.sh")
+
+
 def text(path):
     return (ROOT / path).read_text(encoding="utf-8")
 
@@ -81,7 +86,7 @@ class Memory(unittest.TestCase):
         self.assertIn(f"ConditionMemory=<{int(vortex_hw.ULTRA_LITE_MAX_GIB * 1024)}M", unit)
         self.assertIn("echo never > /sys/kernel/mm/transparent_hugepage/enabled", unit)
         self.assertIn("vm.min_free_kbytes=8192", unit)
-        self.assertIn("vortex-ultralite-memory.service", text("build.sh"))
+        self.assertIn("vortex-ultralite-memory.service", recipe())
 
     def test_journal_is_capped(self):
         conf = text("rootfs/usr/lib/systemd/journald.conf.d/50-vortex.conf")
@@ -151,20 +156,20 @@ class Desktop(unittest.TestCase):
         self.assertIn("autologin-session=vortex", text("rootfs/etc/lightdm/lightdm.conf.d/50-vortex.conf"))
         startup = text("rootfs/etc/X11/icewm/startup")
         self.assertTrue(startup.startswith("#!/bin/sh\n"))
-        self.assertIn("/usr/local/bin/vortex --session &", startup)
+        self.assertIn("/usr/local/bin/vortex-session &", startup)
 
 
 class Build(unittest.TestCase):
     def test_build_options(self):
-        build = text("build.sh")
+        build = recipe()
         for option in ("--distribution trixie", "--architectures amd64", "--apt-recommends false",
                        '--debootstrap-options "--variant=minbase"', '--backports "$backports"',
-                       "nomodeset", "zswap.enabled=0", "--iso-volume VORTEX_04"):
+                       "nomodeset", "zswap.enabled=0", "--iso-volume VORTEX_05"):
             self.assertIn(option, build)
         self.assertIn(f"version={vortex.VERSION}\n", build)
 
     def test_offline_first_timers_masked(self):
-        build = text("build.sh")
+        build = recipe()
         self.assertIn("systemctl disable blueman-mechanism.service", build)
         self.assertIn("\nlxpolkit\n", text("packages.list"))
         for timer in ("apt-daily.timer", "apt-daily-upgrade.timer", "man-db.timer"):
@@ -173,19 +178,25 @@ class Build(unittest.TestCase):
         self.assertIn("enabled=false", text("rootfs/usr/lib/NetworkManager/conf.d/50-vortex-offline.conf"))
 
     def test_audio_on_demand(self):
-        build = text("build.sh")
+        build = recipe()
         self.assertIn("systemctl --global disable pipewire.service pipewire-pulse.service filter-chain.service", build)
         self.assertIn("systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service", build)
 
     def test_every_module_is_installed_in_image(self):
         # A module the launcher imports but build.sh forgets would
         # break only on the ISO, never in these tests.
-        build = text("build.sh")
-        for module in ROOT.glob("vortex*.py"):
-            self.assertIn(f'install -Dm644 "$src/{module.name}"', build,
-                          module.name)
-            self.assertIn(f"/usr/local/lib/vortex/{module.name}", build,
-                          module.name)
+        build = recipe()
+        # One loop installs every vortex*.py, so nothing can be forgotten.
+        self.assertIn('for module in "$src"/vortex*.py; do\n    install -Dm644 "$module" '
+                      '"$base/usr/local/lib/vortex/$(basename "$module")"', build)
+        for source in ROOT.glob("vortex*.py"):
+            for name in re.findall(r"^\s*(?:import|from) (vortex\w*)", source.read_text(encoding="utf-8"), re.M):
+                self.assertTrue((ROOT / f"{name}.py").is_file(), f"{source.name} imports {name}")
+        # Every command the menus use must exist after the build.
+        for command in re.findall(r"/usr/local/bin/([\w-]+)", "".join(
+                p.read_text(encoding="utf-8") for p in (FS / "etc/X11/icewm").iterdir())):
+            self.assertTrue(f"/usr/local/bin/{command}\n" in build or
+                            (FS / "usr/local/bin" / command).is_file(), command)
 
     def test_build_install_sources_exist(self):
         for source in re.findall(r'install -Dm644 "\$src/([^"]+)"',

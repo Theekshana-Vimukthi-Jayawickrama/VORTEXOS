@@ -98,8 +98,7 @@ class EnsureProfile(unittest.TestCase):
 class BuildIntegration(unittest.TestCase):
     def test_build_sh_installs_profiles_module(self):
         build = (Path(__file__).parent / "build.sh").read_text()
-        self.assertIn("vortex_profiles.py", build)
-        self.assertIn("/usr/local/lib/vortex/vortex_profiles.py", build)
+        self.assertIn('for module in "$src"/vortex*.py; do', build)
 
 
 if __name__ == "__main__":

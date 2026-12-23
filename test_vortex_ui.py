@@ -93,8 +93,7 @@ class ResourceRuleTests(unittest.TestCase):
 
     def test_build_installs_ui_module(self):
         build = (ROOT / "build.sh").read_text()
-        self.assertIn('install -Dm644 "$src/vortex_ui.py" '
-                      '"$base/usr/local/lib/vortex/vortex_ui.py"', build)
+        self.assertIn('for module in "$src"/vortex*.py; do', build)
 
     def test_game_guide_is_offline_glass(self):
         guide = (ROOT / "rootfs/usr/share/vortex/games.html").read_text()

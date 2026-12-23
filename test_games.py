@@ -85,11 +85,12 @@ class Games(unittest.TestCase):
                 vortex.restore_saves(z, self.folder / "restored")
             self.assertFalse((self.folder / "restored").exists())
 
-    def test_installer_is_separate_and_opt_in(self):
-        recipe = Path(__file__).with_name("build.sh").read_text()
-        for setting in ("installer=none", "--installer) installer=live", '--debian-installer "$installer"',
-                        "installer-amd64.iso", "SHA256SUMS.installer"):
-            self.assertIn(setting, recipe)
+    def test_installer_never_picks_a_disk_action_itself(self):
+        root = Path(__file__).parent
+        settings = (root / "rootfs/etc/calamares/modules/partition.conf").read_text()
+        self.assertIn("initialPartitioningChoice: none", settings)
+        self.assertIn("prompt-install: true", (root / "rootfs/etc/calamares/settings.conf").read_text())
+        self.assertIn("--debian-installer none", (root / "build.sh").read_text())
 
     def test_packages(self):
         packages = Path(__file__).with_name("packages.list").read_text().splitlines()

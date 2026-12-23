@@ -223,7 +223,7 @@ class Scanner(unittest.TestCase):
 
     def test_build_installs_scanner(self):
         build = (Path(__file__).parent / "build.sh").read_text()
-        self.assertIn('install -Dm644 "$src/vortex_gaming.py"', build)
+        self.assertIn('for module in "$src"/vortex*.py; do', build)
 
 
 if __name__ == "__main__":

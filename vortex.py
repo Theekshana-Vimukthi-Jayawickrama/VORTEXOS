@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.4"
+VERSION = "0.5"
 APPS = {
     "Neverball": ["/usr/games/neverball"],
     "Neverputt": ["/usr/games/neverputt"],
@@ -39,7 +39,10 @@ BACKGROUND_OOM_SCORE = 900
 # drop the renderer/overlay environment before it reaches the game.
 PASS_ENV = ("DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "LANG", "WINEPREFIX",
             "WINEDLLOVERRIDES", "WINEDEBUG", "DXVK_FRAME_RATE",
-            "DXVK_LOG_LEVEL", "MANGOHUD", "MANGOHUD_CONFIG")
+            "DXVK_LOG_LEVEL", "MANGOHUD", "MANGOHUD_CONFIG",
+            # two-GPU laptops: run the game on the fast GPU (vortex_boost.gpu_env)
+            "DRI_PRIME", "__NV_PRIME_RENDER_OFFLOAD", "__GLX_VENDOR_LIBRARY_NAME",
+            "__VK_LAYER_NV_optimus")
 RUNNING_STATES = ("active", "activating", "reloading", "deactivating")
 # User-visible launcher modes. Internal identifiers are stable and separate
 # from the exact display names, so labels can change without changing logic.
@@ -411,6 +414,15 @@ def library_launch_spec(entry, mode=MODE_GAMING, overlay=False):
     return vortex_launch.library_launch(
         entry, {"overlay": bool(overlay)}, report,
         mode=normalize_mode(mode))
+
+
+def fast_gpu_env():
+    """On a PC with two GPUs, the settings that pick the faster one."""
+    try:
+        import vortex_boost
+        return vortex_boost.gpu_env(vortex_boost.gpus())
+    except Exception:  # never stop a game because of this
+        return {}
 
 
 def network_icon(popen=subprocess.Popen, running=process_running):
@@ -858,6 +870,8 @@ def main(session=False):
         env = dict(os.environ)
         env.update(launch_env)
         if name in GAMES:
+            for key, value in fast_gpu_env().items():
+                env.setdefault(key, value)
             root.config(cursor="watch")
             root.update_idletasks()
             audio_ready()  # at most 6 s; avoids a silent game on first sound
