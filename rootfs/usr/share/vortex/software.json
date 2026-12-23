@@ -1,0 +1,16 @@
+{
+  "software": [
+    {"id": "steam", "name": "Steam", "group": "Game stores", "kind": "apt", "targets": ["steam-installer"], "icon": "steam", "summary": "Your Steam library. Runs most Windows games through Proton."},
+    {"id": "heroic", "name": "Heroic", "group": "Game stores", "kind": "flatpak", "targets": ["com.heroicgameslauncher.hgl"], "icon": "applications-games", "summary": "Epic Games, GOG and Amazon Games in one place."},
+    {"id": "lutris", "name": "Lutris", "group": "Game stores", "kind": "flatpak", "targets": ["net.lutris.Lutris"], "icon": "lutris", "summary": "Installs Battle.net, EA App, Ubisoft and older games."},
+    {"id": "bottles", "name": "Bottles", "group": "Windows software", "kind": "flatpak", "targets": ["com.usebottles.bottles"], "icon": "applications-other", "summary": "Runs Windows programs and games in separate spaces."},
+    {"id": "protonup", "name": "ProtonUp-Qt", "group": "Windows software", "kind": "flatpak", "targets": ["net.davidotek.pupgui2"], "icon": "system-software-update", "summary": "Adds GE-Proton, which helps games that need extra fixes."},
+    {"id": "discord", "name": "Discord", "group": "Chat and streaming", "kind": "flatpak", "targets": ["com.discordapp.Discord"], "icon": "discord", "summary": "Voice and text chat."},
+    {"id": "spotify", "name": "Spotify", "group": "Music and video", "kind": "flatpak", "targets": ["com.spotify.Client"], "icon": "spotify", "summary": "Music streaming."},
+    {"id": "chromium", "name": "Chromium", "group": "Internet", "kind": "apt", "targets": ["chromium"], "icon": "chromium", "summary": "A second web browser."},
+    {"id": "libreoffice", "name": "LibreOffice", "group": "Work", "kind": "apt", "targets": ["libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "libreoffice-gtk3"], "icon": "libreoffice-main", "summary": "Opens and saves Word, Excel and PowerPoint files."},
+    {"id": "gimp", "name": "GIMP", "group": "Work", "kind": "apt", "targets": ["gimp"], "icon": "gimp", "summary": "Photo and image editor."},
+    {"id": "gparted", "name": "GParted", "group": "System", "kind": "apt", "targets": ["gparted"], "icon": "gparted", "summary": "Manage disks and partitions."},
+    {"id": "printing", "name": "Printing", "group": "System", "kind": "apt", "targets": ["cups", "system-config-printer"], "icon": "printer", "summary": "Set up and use printers."}
+  ]
+}

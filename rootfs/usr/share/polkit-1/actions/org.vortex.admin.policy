@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policyconfig>
+  <action id="org.vortex.admin">
+    <description>Change Vortex OS software or restore points</description>
+    <message>Vortex OS needs your password to change the system</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/vortex/vortex_admin.py</annotate>
+  </action>
+  <action id="org.vortex.netboost">
+    <description>Turn Wi-Fi power saving off while a game runs</description>
+    <message>Gaming Mode: Wi-Fi power saving</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/vortex/vortex-netboost</annotate>
+  </action>
+</policyconfig>

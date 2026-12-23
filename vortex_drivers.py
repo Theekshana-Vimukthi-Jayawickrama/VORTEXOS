@@ -201,6 +201,14 @@ def nvidia_package(devices, check=subprocess.check_output):
     return packages_found.pop()
 
 
+def restore_point(comment):
+    """A driver that breaks the screen can be undone from the boot menu."""
+    sys.path.insert(0, str(LIB))
+    import vortex_admin
+    vortex_admin.safety_point(comment)
+    vortex_admin.update_grub()
+
+
 def install(action, devices, run=subprocess.run):
     if action not in ACTIONS or live():
         raise ValueError("Package changes require an installed Vortex system.")
@@ -240,6 +248,8 @@ def install(action, devices, run=subprocess.run):
         apt += ["--no-download"]
     args = ["--no-remove", "--no-install-recommends", "install", *targets]
     run(apt + ["-s", *args], check=True)
+    if run is subprocess.run:
+        restore_point("Before driver change: " + action)
     run(apt + ["-y", *args], check=True)
     if action == "detect":
         print("Recommended:", nvidia_package(devices))
@@ -264,7 +274,7 @@ def interface():
     def heading(title, size=11):
         tk.Label(root, text=title, bg="#101622", fg="#69ebc6",
                  font=("DejaVu Sans", size)).pack(anchor="w", pady=3)
-    heading("V O R T E X    /    DRIVERS    0.4")
+    heading("V O R T E X    /    DRIVERS")
     heading(("Live USB   ·   Offline drivers only. Changes reset at reboot." if is_live else
              "Installed system   ·   Package changes require administrator approval.")
             + "   ·   Linux " + os.uname().release, 10)
@@ -310,6 +320,9 @@ def interface():
             if key != "scan":
                 helper = [str(LIB / "vortex-probe")] if key == "activate" else [
                     str(LIB / "vortex_drivers.py"), "--admin", key]
+                sys.path.insert(0, str(LIB))
+                import vortex_system
+                vortex_system.ensure_agent()
                 result = subprocess.run(["/usr/bin/pkexec", *helper], capture_output=True,
                                         text=True, errors="replace")
                 ok = result.returncode == 0

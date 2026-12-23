@@ -1,0 +1,3 @@
+#!/bin/sh
+# Adds bootable Vortex restore points to the GRUB menu (Btrfs installs only).
+exec /usr/bin/python3 -I /usr/local/lib/vortex/vortex_recovery.py
