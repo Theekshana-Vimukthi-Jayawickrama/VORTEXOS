@@ -1,0 +1,19 @@
+# Vortex OS boot menu
+desktop-image: "background.png"
+desktop-color: "#080E19"
+title-text: ""
+
+
++ label { left = 8% top = 13% text = "VORTEX OS" color = "#69EBC6" }
++ label { left = 8% top = 18% text = "Choose what to start" color = "#A4B7CB" }
++ boot_menu {
+  left = 8% top = 27% width = 56% height = 48%
+  item_color = "#C6D5E6" selected_item_color = "#69EBC6"
+  item_height = 34 item_padding = 8 item_spacing = 4 scrollbar = false
+}
++ progress_bar {
+  id = "__timeout__" left = 8% top = 82% width = 56% height = 18
+  bg_color = "#14233A" fg_color = "#2F9C82" border_color = "#38556B" text_color = "#F1F6FF"
+  text = "@TIMEOUT_NOTIFICATION_SHORT@"
+}
++ label { left = 8% top = 89% text = "Arrow keys: choose     Enter: start     e: advanced options" color = "#71849A" }

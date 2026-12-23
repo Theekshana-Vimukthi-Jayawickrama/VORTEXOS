@@ -1,4 +1,4 @@
-# Vortex OS v0.4 package list (Debian 13 trixie, installed without
+# Vortex OS package list (Debian 13 trixie, installed without
 # Recommends on a minbase system). One package per line; "#" starts a comment.
 # Every entry is either needed at boot or only runs when used.
 # See docs/SERVICES.md for what each one leaves running.
@@ -26,6 +26,8 @@ lxpolkit
 kmod
 procps
 util-linux
+# hwclock: the installer sets the hardware clock with it.
+util-linux-extra
 ca-certificates
 
 # Graphics stack (open drivers for old and new GPUs)
@@ -37,6 +39,12 @@ firmware-amd-graphics
 firmware-intel-graphics
 firmware-iwlwifi
 firmware-realtek
+firmware-misc-nonfree
+firmware-atheros
+firmware-brcm80211
+firmware-mediatek
+firmware-sof-signed
+firmware-nvidia-graphics
 mesa-utils
 vulkan-tools
 
@@ -45,11 +53,46 @@ icewm
 lightdm
 lightdm-gtk-greeter
 fonts-dejavu-core
+fonts-inter
+fonts-liberation
 python3-tk
+# Vortex shell (Start menu, Settings, Software...) and glass effects. GTK runs
+# only while a window is open; picom only on PCs with a real GPU.
+python3-gi
+python3-gi-cairo
+gir1.2-gtk-3.0
+picom
+dunst
+libnotify-bin
+papirus-icon-theme
+feh
+scrot
+xdg-utils
+xdg-user-dirs
+
+# Installer, dual boot and restore points
+calamares
+locales
+sudo
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+os-prober
+btrfs-progs
+dosfstools
+e2fsprogs
+ntfs-3g
+exfatprogs
+rsync
+squashfs-tools
 
 # Networking, audio, Bluetooth and power (daemons start on demand where possible)
 network-manager
 network-manager-applet
+iw
 pipewire-audio
 wireplumber
 bluez
@@ -65,11 +108,20 @@ gvfs
 pavucontrol
 arandr
 xterm
+mousepad
+xarchiver
+unzip
+zstd
+p7zip-full
+flatpak
 
 # Gaming
 gamemode
 mangohud
 steam-devices
+# Debian's free installer script. Steam itself downloads from Valve on first
+# start, after the user accepts Valve's agreement.
+steam-installer
 neverball
 neverputt
 chromium-bsu

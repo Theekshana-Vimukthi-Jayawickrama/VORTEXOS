@@ -1,0 +1,12 @@
+// Live USB only: the live user has no password, so the installer may start
+// without one. Installed systems never match, and the installer deletes this file.
+polkit.addRule(function (action, subject) {
+    if (action.id == "com.github.calamares.calamares.pkexec.run" && subject.local && subject.active) {
+        try {
+            polkit.spawn(["/usr/bin/grep", "-qw", "boot=live", "/proc/cmdline"]);
+            return polkit.Result.YES;
+        } catch (error) {
+            return polkit.Result.NOT_HANDLED;
+        }
+    }
+});

@@ -1,0 +1,20 @@
+QWidget { background-color: #101D30; color: #F1F6FF; font-size: 11pt; }
+#sidebarApp { background-color: #0C1626; }
+QPushButton { background: #1B2C44; border: 1px solid #38556B; border-radius: 8px; padding: 7px 17px; min-width: 70px; }
+QPushButton:hover { background: #28435E; }
+QPushButton:focus { border-color: #69EBC6; }
+QPushButton:disabled { color: #5A6C80; background: #14233A; }
+QLineEdit, QComboBox, QListView, QTreeView, QTextEdit { background: #0A1320; border: 1px solid #38556B; border-radius: 6px; padding: 5px; selection-background-color: #28435E; }
+QLineEdit:focus, QComboBox:focus { border-color: #69EBC6; }
+QComboBox QAbstractItemView { background: #101D30; }
+QHeaderView::section { background: #1B2C44; border: none; padding: 5px; }
+QProgressBar { background: #0A1320; border: 1px solid #38556B; border-radius: 6px; text-align: center; }
+QProgressBar::chunk { background: #2F9C82; border-radius: 5px; }
+QToolTip { background: #101D30; color: #F1F6FF; border: 1px solid #38556B; }
+QRadioButton::indicator, QCheckBox::indicator { width: 16px; height: 16px; border: 2px solid #8FA9C2; background: #0A1320; }
+QRadioButton::indicator { border-radius: 10px; }
+QCheckBox::indicator { border-radius: 4px; }
+QRadioButton::indicator:checked, QCheckBox::indicator:checked { background: #69EBC6; border-color: #69EBC6; }
+QToolButton { background: transparent; }
+/* This view paints its text in black, whatever the theme says. */
+PartitionLabelsView { background: #B9CADB; border-radius: 6px; }

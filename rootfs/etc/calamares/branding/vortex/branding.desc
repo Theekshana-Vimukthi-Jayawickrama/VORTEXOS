@@ -1,0 +1,29 @@
+---
+componentName: vortex
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 900px,600px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+strings:
+  productName: "Vortex OS"
+  shortProductName: "Vortex"
+  version: "0.5"
+  shortVersion: "0.5"
+  versionedName: "Vortex OS 0.5"
+  shortVersionedName: "Vortex 0.5"
+  bootloaderEntryName: "Vortex OS"
+  productUrl: "https://github.com/Theekshana-Vimukthi-Jayawickrama/VORTEXOS"
+images:
+  productIcon: "logo.png"
+  productLogo: "logo.png"
+  productWelcome: "welcome.png"
+style:
+  SidebarBackground: "#0C1626"
+  SidebarText: "#C6D5E6"
+  SidebarTextCurrent: "#06281F"
+  SidebarBackgroundCurrent: "#69EBC6"
+slideshow: "show.qml"
+slideshowAPI: 2

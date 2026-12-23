@@ -1,0 +1,17 @@
+#!/bin/sh
+# Runs once inside the newly installed system (called by the installer):
+# removes the live-USB parts and turns on what only an installed PC needs.
+set -eu
+export DEBIAN_FRONTEND=noninteractive PATH=/usr/sbin:/usr/bin:/sbin:/bin
+apt-get -y purge live-boot live-boot-initramfs-tools live-config live-config-systemd user-setup || true
+apt-get -y purge calamares && apt-get -y autoremove --purge || true
+rm -rf /etc/calamares /usr/local/bin/vortex-install \
+    /usr/share/applications/vortex-install.desktop \
+    /usr/share/polkit-1/rules.d/49-vortex-live.rules
+# The live image has no use for these; a disk does.
+systemctl unmask fstrim.timer dpkg-db-backup.timer logrotate.timer || true
+systemctl enable fstrim.timer || true
+# Keep the journal across restarts on a real disk, still small.
+mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nStorage=persistent\nSystemMaxUse=100M\n' > /etc/systemd/journald.conf.d/60-installed.conf
+update-initramfs -u -k all
