@@ -16,8 +16,11 @@ test -x /usr/bin/dxvk-setup
 test -x /usr/bin/mangohud
 # Optional (backports builds only): report, never fail the build.
 if test -x /usr/bin/gamescope; then echo "gamescope: present"; else echo "gamescope: absent (default trixie build)"; fi
-python3 -c 'import sys; sys.path.insert(0, "/usr/local/lib/vortex"); import vortex_launch, vortex_compat, vortex_library, vortex_profiles, vortex_boost, vortex_steam, vortex_system, vortex_recovery; import vortex_admin; vortex_admin.catalog(); import vortex_games, vortex_exe'
-python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk'
+python3 -c 'import sys; sys.path.insert(0, "/usr/local/lib/vortex"); import vortex_launch, vortex_compat, vortex_library, vortex_profiles, vortex_boost, vortex_steam, vortex_system, vortex_recovery; import vortex_admin; vortex_admin.catalog(); import vortex_games, vortex_exe, vortex_stream, vortex_ai, vortex_check; import ast; ast.parse(open("/usr/local/lib/vortex/vortex_ai_sample.py").read())'
+python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk; import sys; sys.path.insert(0, "/usr/local/lib/vortex"); import vortex_modes_ui'
+python3 -c 'import ensurepip, venv'
+for script in /etc/systemd/*-environment-generators/60-* /etc/initramfs-tools/hooks/vortex-small; do test -x "$script"; done
+for driver in iHD radeonsi i965; do test -e /usr/lib/x86_64-linux-gnu/dri/${driver}_drv_video.so; done
 test -x /usr/lib/wine/wine
 test -x /usr/lib/wine/wine64
 python3 -c 'import tkinter'
@@ -30,6 +33,9 @@ ln -sf /usr/local/lib/vortex/vortex_games.py /usr/local/bin/vortex-play
 ln -sf /usr/local/lib/vortex/vortex_session.py /usr/local/bin/vortex-session
 ln -sf /usr/local/lib/vortex/vortex_session.py /usr/local/bin/vortex-effects
 ln -sf /usr/local/lib/vortex/vortex_shell.py /usr/local/bin/vortex-shell
+ln -sf /usr/local/lib/vortex/vortex_stream.py /usr/local/bin/vortex-stream
+ln -sf /usr/local/lib/vortex/vortex_ai.py /usr/local/bin/vortex-ai
+ln -sf /usr/local/lib/vortex/vortex_check.py /usr/local/bin/vortex-check
 mkdir -p /etc/xdg/dunst
 ln -sf /etc/xdg/vortex/dunstrc /etc/xdg/dunst/dunstrc
 gtk-update-icon-cache -q -f /usr/share/icons/hicolor 2>/dev/null || true
@@ -61,6 +67,15 @@ systemctl mask apt-daily.timer apt-daily-upgrade.timer man-db.timer \
 systemctl --global disable pipewire.service pipewire-pulse.service filter-chain.service
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service
 systemctl --global disable mpris-proxy.service blueman-applet.service 2>/dev/null || true
+
+# A faster start (docs/SERVICES.md, 0.7). Every login ran xrdb, which starts the C
+# compiler, for one file with only scrollbar settings of very old programs.
+rm -f /etc/X11/Xresources/x11-common
+# These two start flatpak at every login only to print two fixed folders.
+for script in /etc/X11/Xsession.d/20flatpak /etc/profile.d/flatpak.sh; do
+    dpkg-divert --quiet --local --rename --divert "/usr/share/vortex/$(basename "$script").debian" --add "$script"
+    install -m644 /usr/share/vortex/flatpak-env.sh "$script"
+done
 
 rm -f /etc/dpkg/dpkg.cfg.d/vortex-build      # only speeds up the image build
 

@@ -18,7 +18,7 @@ USB stick is a 64 MiB image file.
 | `ppm2png.py` | Converts QEMU screenshots. |
 | `vm.py`, `session.py` | Keep a VM running and drive it with a root shell, mouse, keyboard and screenshots. |
 | `boot_iso.py` | Boots a finished ISO by its own menu on BIOS, UEFI and Secure Boot at once. |
-| `install.py` | Clicks through the real installer and leaves a disk ready to boot. |
+| `install.py` | Clicks through the real installer and leaves a disk ready to boot. On a busy computer, set `VM_SLOW=3` for longer waits. |
 | `make_windows_disk.sh` | Makes a small disk that looks like a Windows PC, for dual-boot tests. |
 | `d3d9probe.c`, `d3d10probe.c`, `d3d11probe.c`, `d3d12probe.c` | Tiny Windows programs: draw one colour, read it back, exit 0 if it is right. |
 | `launcher.c` | Windows program that starts a second one and exits, like a game launcher. |

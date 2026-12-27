@@ -322,7 +322,7 @@ def own_command(game, profile, report, proton):
     settings, exe = profile.settings, game["path"]
     extra = settings.get("args") or []
     if game["kind"] == "linux":
-        env = {"MANGOHUD": "1"} if settings["overlay"] else {}
+        env = {"VORTEX_OVERLAY": "1"} if settings["overlay"] else {}
         start = ["/bin/sh", exe] if exe.lower().endswith(".sh") else [exe]
         return [VORTEX_GAME, "--", *start, *extra], env, "linux"
     runner, reason = runner_for(game["facts"], settings, proton, has_vulkan(report))

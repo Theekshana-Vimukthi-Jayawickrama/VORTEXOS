@@ -4,6 +4,7 @@
   vortex-session             called once at login
   vortex-effects start|stop|restart
 """
+import json
 import os
 import re
 import signal
@@ -16,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vortex_system as system  # noqa: E402
 
 LIB = Path("/usr/local/lib/vortex")
+GL = Path("/usr/lib/x86_64-linux-gnu")
 PICOM = ["/usr/bin/picom", "--config", "/etc/xdg/vortex/picom.conf"]
 
 
@@ -28,8 +30,29 @@ def spawn(argv):
 
 
 def renderer():
+    """The name of the OpenGL driver, remembered until the graphics card or its driver changes.
+
+    Asking loads about 150 MB of graphics libraries, so not at every login.
+    """
+    import vortex_boost
+    version = [f"{path}:{path.stat().st_mtime_ns}" for path in sorted(GL.glob("libGLX_*.so.0"))]
+    key = repr((vortex_boost.gpus(), version, os.uname().release))
+    cache = Path.home() / ".cache/vortex/renderer.json"
+    try:
+        known = json.loads(cache.read_text())
+        if known["key"] == key and known["name"]:
+            return known["name"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
     match = re.search(r"OpenGL renderer string: (.*)", system.run(["/usr/bin/glxinfo", "-B"], 12)[1])
-    return match[1] if match else ""
+    if not match:
+        return ""
+    try:
+        cache.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        cache.write_text(json.dumps({"key": key, "name": match[1]}))
+    except OSError:
+        pass
+    return match[1]
 
 
 def profile_name():

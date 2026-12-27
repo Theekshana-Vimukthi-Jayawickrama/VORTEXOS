@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Streaming and AI
+Comment=Stream or record games, and train AI models
+Exec=/usr/local/bin/vortex-shell modes
+Icon=applications-multimedia
+Categories=AudioVideo;Science;
+Keywords=OBS;record;Twitch;YouTube;PyTorch;training;
+Terminal=false

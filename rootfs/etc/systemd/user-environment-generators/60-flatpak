@@ -1,0 +1,4 @@
+#!/bin/sh
+# Replaces flatpak's own generator, which loads the whole program at every
+# login to print this one line. Flatpak's two standard folders do not change.
+echo "XDG_DATA_DIRS=${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share:/var/lib/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share/:/usr/share/}"

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.7 (27 Dec 2026)
+
+**New: Streaming and AI** ([docs/MODES.md](docs/MODES.md))
+- Stream or record with OBS, set up once with the best encoder the PC has.
+- Train AI models with PyTorch, downloaded only when you ask. Training pauses while you play a game.
+- Video drivers for AMD and Intel graphics: films and recordings no longer have to use only the processor.
+
+**Testing on real PCs** ([docs/REAL-PC-TEST.md](docs/REAL-PC-TEST.md))
+- Drivers → **Test this PC** checks graphics, sound, Wi-Fi and Bluetooth, and saves a report without
+  private details.
+- **Measure a game's speed** records any game for a fair comparison with Windows.
+
+**Fixed**
+- "Show FPS" did not appear in native Linux games that use OpenGL.
+- OBS showed empty buttons, because its icons could not be drawn.
+
+**Start time and idle memory: no proven improvement**
+- Less work: a boot file 18 MB smaller (60 to 42 MB), and logging in no longer starts the C compiler
+  and Flatpak. In tests the difference was smaller than the variation between starts.
+- Tried and left out, because it did not help: reading files ahead on hard drives, fewer AppArmor
+  profiles, login before the network.
+
 ## 0.6 (23 Dec 2026)
 
 **Games**

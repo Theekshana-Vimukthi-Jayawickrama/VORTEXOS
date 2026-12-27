@@ -23,11 +23,13 @@ Use [PresentMon](https://github.com/GameTechDev/PresentMon) or CapFrameX and sav
 
 ## Record on Vortex
 
-Set the game's Steam launch options to this once per run, changing the folder:
+1. Open **Streaming and AI** in the Start menu and press **Measure a game's speed**.
+2. Start the game from Games or Steam (with Settings → Gaming → **Steam games: Turn
+   on**) and go to the scene.
+3. Tap **Left Shift + F2**; do not hold it, or the recording ends at once. Recording stops after 60 seconds. Do it three times.
 
-```sh
-MANGOHUD_CONFIG=output_folder=/home/YOU/bench,log_duration=60,autostart_log=20,cpu_stats,ram mangohud vortex-game %command%
-```
+The files are in Documents → Game speed (`vortex-compare` skips the `_summary` ones). This counts for one game start only, and
+works for games that use Vulkan or DirectX.
 
 ## Compare
 

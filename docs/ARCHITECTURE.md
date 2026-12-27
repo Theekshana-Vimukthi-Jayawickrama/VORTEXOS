@@ -347,3 +347,15 @@ The launcher opens the local games.html in Firefox on demand. It includes Englis
 | IceWM 3.7.4-1+0vortex1 | Debian's version wakes the processor 62 times a second ([patch](../tools/icewm/idle-wakeups.patch)) | built from Debian's signed source; a later Debian security update has a higher version and replaces it |
 | umu-launcher 1.4.4 | Proton without Steam; not in Debian 13 | fixed version and SHA-256 in `build.sh` |
 | Google Chrome | only if the user installs it; not on the ISO | Google's key is on the ISO and signs only Google's source |
+
+## Streaming and AI (0.7)
+
+Both modes only start other programs; no Vortex process stays behind.
+
+- `vortex_stream.py` writes an OBS profile and scene called "Vortex" once and starts OBS in
+  `vortex-game.slice`, so recording is protected like the game. It never touches stream keys.
+- `vortex_ai.py` runs one training at a time as the user unit `vortex-ai-job.service` in
+  `vortex-training.slice`, inside `systemd-inhibit` so the PC stays awake. `vortex_boost.py` freezes
+  that slice when a game starts and thaws it when the game ends, unless the user paused it.
+- PyTorch is not on the ISO. "Set up" installs it from pytorch.org into the user's own folder.
+- `vortex_boost.recording_env` turns MangoHud's recording on for one game when asked.

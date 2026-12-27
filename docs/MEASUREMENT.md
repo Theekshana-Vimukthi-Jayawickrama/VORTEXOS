@@ -312,8 +312,10 @@ game speed on a real PC.
 | **Whole start, fast disk** | 4.5 s | 4.7 s, no real difference |
 | **Whole start, slow disk** | 45.7 and 46.6 s | 47.0 and 46.4 s, no real difference |
 
-The slow disk was limited to 130 reads per second and 110 MB/s, to act like an old hard drive. The
-driver check ran next to other services that take longer, so the whole start did not get shorter.
+*Correction (27 Dec 2026):* the slow disk was meant to act like an old hard drive with 130 reads per
+second and 110 MB/s. A wrong setting counted each large read as many small ones, so it managed only
+about 8 MB/s, slower than real hard drives. The comparison between 0.5 and 0.6 was equal for both; the
+seconds themselves are too high. See 0.7 below for corrected ones. The driver check ran next to other services that take longer, so the whole start did not get shorter.
 
 **Memory for a game.** With a program holding 2.3 GB in the background, Gaming Mode raised free memory
 from 533 to 2,357 MB in 2.2 seconds. The test data compresses easily; real programs give less. With
@@ -336,3 +338,56 @@ Boot; installed on an empty BIOS disk and, with Secure Boot, next to a stand-in 
 files and boot loader were unchanged afterwards; both installations started without a failed service
 and played an included game from the Games window. Not tested: real PCs, graphics cards, Wi-Fi,
 Bluetooth, commercial games.
+
+## 0.7 (27 Dec 2026)
+
+**Start time: no proven improvement.** An installed 0.6 and the same system with all start-up changes
+tried for 0.7, started in turn. Virtual machine with 4 processors, 3 GB of memory and no graphics card;
+the time counts from the kernel's start until the desktop is complete.
+
+| Disk | 0.6, seconds | All changes, seconds |
+|---|---|---|
+| Hard-drive speed (130 reads per second, 110 MB/s) | 22.2, 22.7, 23.0, 24.4, 26.2, 36.2 | 21.1, 22.0, 22.7, 22.9, 24.8, 24.8 |
+| Fast, without reading ahead | 7.3, 7.7, 8.9, 11.2, 13.2 | 5.8, 8.0, 10.4, 14.2, 15.5 |
+
+The PC that ran the tests was busy with other programs, so equal starts differed by up to three times.
+Counts that do not depend on this: 259 MB instead of 297 MB is read during a start, but in about 3,090
+separate reads instead of 2,850. On a hard drive the number of reads decides, so nothing was won there.
+
+Kept, because they are simple and do less work: the smaller boot file (60 to 42 MB), no C compiler and
+no Flatpak at login, and the graphics driver's name remembered between logins. This final set was not
+timed on its own. Left out: reading files ahead, turning off AppArmor profiles without rules, login
+before the network.
+
+**Idle memory is the same as in 0.6**, measured the same way: 187.1 MiB with 2 GB, 221.0 and 222.1 MiB
+with 4 GB. At 4 GB, all programs together use about 150 MB, and 87 MB of
+that is the display server with software graphics, which PCs with a graphics driver do not load.
+What is left is mostly the Linux kernel. Hiding it with other settings would not give games more memory.
+
+**Streaming Mode.** In the virtual machine, Record made a 720p video with picture that plays; the processor
+encoder managed 20 to 24 of 30 FPS there while other work ran. Not tested: NVENC, VA-API, a real stream.
+
+**AI Mode.** PyTorch 2.16 for the processor was downloaded and installed (1.3 GB). The sample trained, saved
+and loaded a model. Starting a program with Gaming Mode froze the training within a second and it
+continued afterwards. Not tested: CUDA, ROCm.
+
+**Recording game speed.** Neverball was recorded with Left Shift + F2. A tap of 0.1 to 0.4 seconds starts it;
+holding the keys for longer than half a second ends the recording again.
+
+**Release check.** `Vortex-0.7-amd64.iso`, 2,020,474,880 bytes, SHA-256
+`eef7d55c20c24f0c18e97531c8550519ee1b3e1c1caa1aa08cef34a4994e15e4`. The first packing of this system had
+two login scripts without permission to run. The ISO was packed again with only those two permissions
+changed: all 101,593 files were compared and have the same contents.
+
+| Check, in virtual machines | ISO | Result |
+|---|---|---|
+| Start from the ISO: BIOS, UEFI, Secure Boot | final | Welcome window in all three |
+| Install on an empty BIOS disk | final | 11 minutes; no failed services, also after a restart |
+| AI training on that system | final | set up in 3 minutes; paused during Neverball, then finished |
+| Install next to a stand-in for Windows, Secure Boot on | first packing | 15 minutes; both in the start menu, all Windows files and its boot loader unchanged |
+| Record from the Streaming and AI window during a game | first packing | recording ran; OBS showed 7 of 30 FPS, because processor and graphics are shared in a VM without a graphics card |
+| Idle memory (above) | first packing | |
+
+Not tested: any real PC, graphics card, Wi-Fi, Bluetooth, commercial game, or speed against Windows.
+Steps for that: [REAL-PC-TEST.md](REAL-PC-TEST.md). Known and harmless: Flatpak's folder is listed twice
+in the environment of background services.

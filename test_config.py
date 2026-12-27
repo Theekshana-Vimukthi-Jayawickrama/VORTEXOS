@@ -1,4 +1,5 @@
 """Static checks on the files that go into the image."""
+import fnmatch
 import json
 import re
 import shlex
@@ -167,7 +168,7 @@ class Build(unittest.TestCase):
         build = recipe()
         for option in ("--distribution trixie", "--architectures amd64", "--apt-recommends false",
                        '--debootstrap-options "--variant=minbase"', '--backports "$backports"',
-                       "nomodeset", "zswap.enabled=0", "--iso-volume VORTEX_06"):
+                       "nomodeset", "zswap.enabled=0", "--iso-volume VORTEX_07"):
             self.assertIn(option, build)
         self.assertIn(f"version={vortex.VERSION}\n", build)
 
@@ -211,6 +212,16 @@ class Build(unittest.TestCase):
         text = (Path(__file__).parent / "rootfs/etc/calamares/modules/partition.conf").read_text(encoding="utf-8")
         keys = [line.split(":")[0] for line in text.splitlines() if line and line[0] not in "# "]
         self.assertNotIn("defaultPartitionTableType", keys)
+
+    def test_every_script_is_made_executable(self):
+        """build.sh resets all permissions, then lists the programs again."""
+        build = text("build.sh")
+        block = build[build.index('chmod 755 "$base/etc/X11'):].split("\nmkdir")[0]
+        patterns = [w.replace('"', "").replace("$base/", "") for w in block.replace("\\\n", " ").split()[2:]]
+        for path in FS.rglob("*"):
+            if path.is_file() and path.read_bytes()[:2] == b"#!":
+                name = path.relative_to(FS).as_posix()
+                self.assertTrue(any(fnmatch.fnmatch(name, p) for p in patterns), name)
 
     def test_every_rootfs_file_is_documented(self):
         services = text("docs/SERVICES.md") + text("docs/ARCHITECTURE.md")

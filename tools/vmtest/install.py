@@ -6,10 +6,17 @@ With --final it starts the ISO's own boot menu entry via its kernel files and
 uses nothing but the ISO. Leaves the installed disk ready to boot, with a
 serial debug shell added to that test disk. Screen positions are for 1280x800.
 """
+import os
 import subprocess
 import sys
 import time
 from vm import VM
+
+
+def pause(seconds):
+    """Wait for a page. VM_SLOW=3 for a busy computer."""
+    time.sleep(seconds * float(os.environ.get("VM_SLOW", 1)))
+
 
 name, firmware, mode, disk = sys.argv[1:5]
 options = dict(zip(sys.argv[5::2], sys.argv[6::2]))
@@ -36,23 +43,23 @@ for _ in range(12):                      # Welcome may still be loading
         break
 else:
     sys.exit("the installer did not open")
-time.sleep(6)
+pause(6)
 vm.shot("i1-welcome")
 for page in range(3):                    # welcome, location, keyboard
     vm.click(969, 694)
-    time.sleep(2.5 if page == 2 else 1.5)
-time.sleep(2)
+    pause(2.5 if page == 2 else 1.5)
+pause(2)
 if mode == "alongside":
     vm.click(313, 187)
-    time.sleep(1.5)
+    pause(1.5)
     vm.click(760, 538)
 else:
     rows = {"bios": 187, "uefi": 187, "secure": 187}   # first choice on an empty disk
     vm.click(313, 285 if options.get("--used") else rows[firmware])
-time.sleep(1.5)
+pause(1.5)
 vm.shot("i2-partitions")
 vm.click(969, 694)
-time.sleep(1.5)
+pause(1.5)
 vm.click(480, 170)
 vm.type("Test Player")
 vm.click(405, 376)
@@ -60,13 +67,13 @@ vm.type("vmtest-93xk")
 vm.click(610, 376)
 vm.type("vmtest-93xk")
 vm.click(313, 446)                       # log in automatically
-time.sleep(0.5)
+pause(0.5)
 vm.shot("i3-user")
 vm.click(969, 694)
-time.sleep(2)
+pause(2)
 vm.shot("i4-summary")
 vm.click(969, 702)
-time.sleep(1.5)
+pause(1.5)
 vm.click(685, 422)                       # Install now
 start = time.time()
 log = "/root/.cache/calamares/session.log"

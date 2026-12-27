@@ -112,7 +112,8 @@ def main(argv):
         elif arg == "--json":
             output = next(rest, None)
         elif current:
-            current[1].append(arg)
+            if not arg.endswith("_summary.csv"):     # MangoHud's averages, next to each recording
+                current[1].append(arg)
         else:
             groups = []
             break

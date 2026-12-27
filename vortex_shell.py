@@ -3,7 +3,7 @@
 Software, Updates, Recovery and Welcome. Each window is started on demand
 and leaves nothing running when it closes.
 
-  vortex-shell games [game]|start|quick|settings [page]|tasks|software|updates|recovery|welcome
+  vortex-shell games [game]|start|quick|settings [page]|tasks|software|updates|recovery|welcome|modes
 """
 import json
 import os
@@ -231,7 +231,7 @@ class Window(Gtk.ApplicationWindow):
 
 # --- Start menu -------------------------------------------------------------
 PINNED = ["vortex.desktop", "steam.desktop", "google-chrome.desktop", "firefox-esr.desktop", "pcmanfm.desktop",
-          "vortex-software.desktop", "vortex-settings.desktop", "vortex-tasks.desktop",
+          "vortex-modes.desktop", "vortex-software.desktop", "vortex-settings.desktop", "vortex-tasks.desktop",
           "vlc.desktop", "com.obsproject.Studio.desktop", "vortex-drivers.desktop",
           "vortex-updates.desktop", "openttd.desktop"]
 
@@ -1070,6 +1070,7 @@ class Drivers(AdminWindow):
         head.pack_start(label("Drivers", "title"), True, True, 0)
         log = self.progress_area()
         head.add(self.spinner)
+        head.add(button("Test this PC", self.test))
         root.add(head)
         self.body = box(True, 10)
         self.advice = box(True, 8, "card")
@@ -1102,6 +1103,22 @@ class Drivers(AdminWindow):
             return ([(d, *vortex_drivers.plain_status(d, installed)) for d in devices],
                     system.graphics_advice(vortex_boost.gpus()))
         in_background(work, self.list_devices)
+
+    def test(self):
+        """Check graphics, sound, Wi-Fi and Bluetooth, and show the saved report."""
+        self.spinner.start()
+
+        def work():
+            import vortex_check
+            return vortex_check.save()
+
+        def done(result):
+            self.spinner.stop()
+            if isinstance(result, Exception):
+                message(self, "The test failed", str(result), Gtk.MessageType.ERROR)
+            else:
+                spawn(["/usr/bin/mousepad", str(result)])
+        in_background(work, done)
 
     def list_devices(self, result):
         self.spinner.stop()
@@ -1249,6 +1266,9 @@ def main(argv):
     if name == "games":
         import vortex_library_ui      # only this window needs it
         WINDOWS[name] = vortex_library_ui.Games
+    elif name == "modes":
+        import vortex_modes_ui
+        WINDOWS[name] = vortex_modes_ui.Modes
     if name not in WINDOWS:
         print(__doc__.strip())
         return 2

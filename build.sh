@@ -9,7 +9,7 @@
 set -eu
 src=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 cd "$src"
-version=0.6
+version=0.7
 check=false
 configure_only=false
 backports=false
@@ -54,7 +54,7 @@ lb config --distribution trixie --architectures amd64 --binary-images iso-hybrid
     --bootappend-live "$live quiet" \
     --bootappend-live-failsafe "$live nomodeset" \
     --memtest none \
-    --iso-volume VORTEX_06 --iso-application "Vortex OS $version"
+    --iso-volume VORTEX_07 --iso-application "Vortex OS $version"
 printf '%s\n' "$packages" > config/package-lists/vortex.list.chroot
 if $backports; then
     # gamescope did not enter trixie main (RC bug 1104410); it exists
@@ -97,7 +97,8 @@ find "$base" -type d -exec chmod 755 {} +
 find "$base" -type f -exec chmod 644 {} +
 chmod 755 "$base/etc/X11/icewm/startup" "$base/etc/grub.d/41_vortex_recovery" \
     "$base"/usr/local/bin/* "$base"/usr/local/lib/vortex/vortex-* "$base/usr/local/lib/vortex/umu-run" \
-    "$base"/usr/local/lib/vortex/*.py
+    "$base"/usr/local/lib/vortex/*.py "$base/etc/initramfs-tools/hooks/vortex-small" \
+    "$base"/etc/systemd/*-environment-generators/*
 mkdir -p config/hooks/live config/hooks/normal config/bootloaders
 # Building only: do not wait for the disk after every unpacked file. The image
 # hook removes this again, so installed systems keep dpkg's safe default.

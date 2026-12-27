@@ -3,7 +3,7 @@
 A light gaming system for PCs, based on Debian 13. Try it from a USB stick,
 then install it next to Windows or on its own disk. No Linux commands needed.
 
-**Status: 0.6 test release.** Installing, dual boot, updates, restore points,
+**Status: 0.7 test release.** Installing, dual boot, updates, restore points,
 the desktop and Gaming Mode work in virtual machines (UEFI and BIOS). It has
 **not yet been tested on real graphics cards**, and no game FPS has been
 measured. Use a spare PC or a spare disk, and back up first.
@@ -17,6 +17,8 @@ measured. Use a spare PC or a spare disk, and back up first.
 | Games | One library for Steam, Epic, GOG, Lutris and your own Windows games: add a folder, a setup file or a program, and Games finds the DirectX version, the parts it needs and known anti-cheat. Runs with Proton or Wine. Four small games work offline. |
 | Web and media | Firefox is included; Google Chrome installs from Software and updates with everything else. Video, music, pictures (also WebP and HEIC), ZIP/7z/RAR, a download manager and a calculator. |
 | Gaming Mode | Turns on by itself with a game and undoes everything afterwards. [What it changes](docs/ARCHITECTURE.md#gaming-mode-for-every-game-05) |
+| Streaming | Record or stream with OBS, set up for your PC. [More](docs/MODES.md) |
+| AI | Train models with PyTorch; it pauses while you play. [More](docs/MODES.md#ai-training) |
 | Graphics | AMD and Intel are ready at once. NVIDIA's own driver is one button in Drivers. |
 | Safety | A restore point before every update and driver change. Broken desktop? Pick Vortex Recovery in the boot menu. |
 | Privacy | No telemetry, no adverts, no background downloads. |
@@ -26,7 +28,8 @@ measured. Use a spare PC or a spare disk, and back up first.
 1. Write the ISO to a USB stick (8 GB or more) with
    [Rufus](https://rufus.ie) or [balenaEtcher](https://etcher.balena.io).
 2. Start the PC from the stick (often F12, F10 or Esc at power-on).
-3. Try the games, sound and Wi-Fi. Your PC is not changed.
+3. Try the games, sound and Wi-Fi. Your PC is not changed. Open **Drivers** and press
+   **Test this PC**: [what to check](docs/REAL-PC-TEST.md).
 4. Open **Install Vortex OS**. Full steps, dual boot and undoing it:
    [docs/INSTALL.md](docs/INSTALL.md).
 
@@ -57,6 +60,7 @@ sudo VORTEX_CACHE=/var/cache/vortex sh build.sh
 - [Architecture](docs/ARCHITECTURE.md) · [Services](docs/SERVICES.md) ·
   [Drivers](docs/DRIVERS.md) · [Gaming](docs/GAMING.md) ·
   [Compatibility](docs/COMPATIBILITY.md) ·
+  [Streaming and AI](docs/MODES.md) · [Real-PC test](docs/REAL-PC-TEST.md) ·
   [Measurements](docs/MEASUREMENT.md) · [Changelog](CHANGELOG.md)
 - [tools/vmtest](tools/vmtest/README.md): VM tests for installs, desktop and memory.
 - Versions 0.2 to 0.4: [docs/HISTORY.md](docs/HISTORY.md).

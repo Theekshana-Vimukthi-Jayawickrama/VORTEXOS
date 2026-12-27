@@ -47,6 +47,11 @@ firmware-sof-signed
 firmware-nvidia-graphics
 mesa-utils
 vulkan-tools
+# Video on the graphics chip: smoother films, and recording games without
+# slowing them down (OBS). AMD, Intel from 2014, older Intel.
+mesa-va-drivers
+intel-media-va-driver-non-free
+i965-va-driver
 
 # Desktop: IceWM (taskbar, start menu and tray in one process) + LightDM
 icewm
@@ -56,6 +61,8 @@ fonts-dejavu-core
 fonts-inter
 fonts-liberation
 python3-tk
+# AI Mode keeps PyTorch in its own Python folder.
+python3-venv
 # Vortex shell (Start menu, Settings, Software...) and glass effects. GTK runs
 # only while a window is open; picom only on PCs with a real GPU.
 python3-gi
@@ -175,6 +182,7 @@ gstreamer1.0-libav
 firefox-esr
 vlc
 obs-studio
+qt6-svg-plugins
 # Unpacks RAR archives (xarchiver uses it).
 unrar
 

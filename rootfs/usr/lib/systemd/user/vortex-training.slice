@@ -1,0 +1,9 @@
+# AI Mode: training programs (vortex-ai). Games pause it, see vortex_boost.py.
+# MemoryHigh leaves room for the desktop: beyond it the training is slowed down
+# and its idle memory compressed, instead of the whole PC becoming stuck.
+[Unit]
+Description=Vortex AI training
+
+[Slice]
+CPUWeight=150
+MemoryHigh=85%

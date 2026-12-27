@@ -24,6 +24,7 @@ from pathlib import Path
 
 SYSTEMCTL = "/usr/bin/systemctl"
 SLICE = "vortex-background.slice"
+TRAINING, TRAINING_JOB = "vortex-training.slice", "vortex-ai-job.service"      # see vortex_ai.py
 NORMAL_WEIGHT, GAMING_WEIGHT = 50, 10   # must match vortex-background.slice
 EFFECTS = "/usr/local/bin/vortex-effects"
 NETBOOST = "/usr/local/lib/vortex/vortex-netboost"
@@ -111,6 +112,16 @@ def set_weight(weight, run=_run):
                 f"CPUWeight={weight}"])[0] == 0
 
 
+def training(run=_run):
+    """True while an AI training runs and the user has not paused it.
+
+    The job, not its slice: a slice stays "active" when empty, and nothing can
+    start in a frozen one.
+    """
+    code, text = run([SYSTEMCTL, "--user", "show", TRAINING_JOB, "-p", "ActiveState,FreezerState"])
+    return code == 0 and "ActiveState=active" in text and "FreezerState=running" in text
+
+
 def start(run=_run, pids=own_pids, kill=os.kill, path=None):
     """Enter Gaming Mode once. Returns the saved state."""
     path = path or state_file()
@@ -138,6 +149,8 @@ def start(run=_run, pids=own_pids, kill=os.kill, path=None):
     if any(Path("/sys/class/net").glob("*/wireless")) and os.access(NETBOOST, os.X_OK):
         state["wifi"] = run(["/usr/bin/pkexec", "--disable-internal-agent", NETBOOST, "on"])[0] == 0
     set_weight(GAMING_WEIGHT, run)
+    if training(run):                     # an AI training waits until the game is over
+        state["training_paused"] = run([SYSTEMCTL, "--user", "freeze", TRAINING], 15)[0] == 0
     if background_cgroup():               # takes a second or two; the game need not wait
         subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "reclaim"], stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -154,6 +167,8 @@ def end(run=_run, popen=subprocess.Popen, path=None):
     except (OSError, ValueError):
         state = {}
     set_weight(NORMAL_WEIGHT, run)
+    if state.get("training_paused"):
+        run([SYSTEMCTL, "--user", "thaw", TRAINING], 15)
     if state.get("wifi"):
         run(["/usr/bin/pkexec", "--disable-internal-agent", NETBOOST, "off"])
     if state.get("dpms"):
@@ -207,8 +222,35 @@ def game_command(args, env, cards, access=os.access):
     env.setdefault("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP", "1")
     argv = list(args)
     if env.get("VORTEX_OVERLAY") == "1" and access("/usr/bin/mangohud", os.X_OK):
+        env.setdefault("MANGOHUD_DLSYM", "1")   # many native games (SDL) are only seen with this
         argv = ["/usr/bin/mangohud"] + argv
     return argv, env
+
+
+def record_flag(home=None):
+    return Path(home or Path.home()) / ".local/state/vortex/record-next"
+
+
+def record_next(folder, home=None):
+    """The next game writes its frame times to this folder (one CSV per 60 seconds)."""
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    flag = record_flag(home)
+    flag.parent.mkdir(parents=True, exist_ok=True)
+    flag.write_text(str(folder))
+
+
+def recording_env(env, home=None):
+    """Turn MangoHud's recording on if the user asked for it; counts for one game only."""
+    flag = record_flag(home)
+    try:
+        folder = flag.read_text().strip()
+        flag.unlink()
+    except OSError:
+        return env
+    if not folder or "," in folder:        # MangoHud separates its options with commas
+        return env
+    return dict(env, MANGOHUD="1", VORTEX_OVERLAY="1", MANGOHUD_CONFIG="fps,frametime,cpu_stats,gpu_stats,ram,vram,"
+                f"output_folder={folder},log_duration=60,log_interval=0,toggle_logging=Shift_L+F2")
 
 
 def register(pid, run=_run):
@@ -226,7 +268,7 @@ def register(pid, run=_run):
 def main(argv):
     if Path(argv[0]).name == "vortex-game":
         try:
-            args, env = game_command(argv[1:], os.environ, gpus())
+            args, env = game_command(argv[1:], recording_env(os.environ), gpus())
         except ValueError as error:
             print(error, file=sys.stderr)
             return 2

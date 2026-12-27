@@ -1,0 +1,16 @@
+#!/bin/sh
+# A smaller start image: less to read from slow disks and USB sticks.
+# Vortex always starts from a local disk or stick, so the image needs no network
+# drivers. The full drivers and firmware stay on the system and load right after.
+case "$1" in prereqs) echo; exit 0 ;; esac
+[ -n "$DESTDIR" ] && [ -d "$DESTDIR/usr/lib" ] || exit 0
+for lib in "$DESTDIR/usr/lib" "$DESTDIR/lib"; do
+    [ -L "$lib" ] && continue
+    rm -rf "$lib"/modules/*/kernel/drivers/net "$lib"/modules/*/kernel/drivers/infiniband
+    for name in 3com acenic adaptec bnx2 bnx2x cxgb3 cxgb4 e100 ice intel/ice liquidio mellanox mrvl/prestera \
+                myri10ge* netronome phanfw.bin qed rtl_nic slicoss sun tehuti tigon vxge; do
+        rm -rf "$lib"/firmware/$name
+    done
+    rm -f "$lib"/udev/hwdb.bin          # names and key maps; read again from the real system
+done
+exit 0
