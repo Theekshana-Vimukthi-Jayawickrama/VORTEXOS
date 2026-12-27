@@ -9,7 +9,7 @@
 set -eu
 src=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 cd "$src"
-version=0.7
+version=0.8
 check=false
 configure_only=false
 backports=false
@@ -54,7 +54,7 @@ lb config --distribution trixie --architectures amd64 --binary-images iso-hybrid
     --bootappend-live "$live quiet" \
     --bootappend-live-failsafe "$live nomodeset" \
     --memtest none \
-    --iso-volume VORTEX_07 --iso-application "Vortex OS $version"
+    --iso-volume VORTEX_08 --iso-application "Vortex OS $version"
 printf '%s\n' "$packages" > config/package-lists/vortex.list.chroot
 if $backports; then
     # gamescope did not enter trixie main (RC bug 1104410); it exists

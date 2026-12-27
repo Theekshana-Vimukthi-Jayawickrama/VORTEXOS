@@ -1,5 +1,5 @@
 #!/bin/sh
 # Run once per login by icewm-session. vortex-session sets the wallpaper,
 # keyboard and effects, then exits; it leaves no process of its own.
-/usr/bin/xsetroot -solid '#080E19'
+/usr/bin/xsetroot -solid '#0A0507'
 /usr/local/bin/vortex-session &

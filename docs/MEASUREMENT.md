@@ -391,3 +391,38 @@ changed: all 101,593 files were compared and have the same contents.
 Not tested: any real PC, graphics card, Wi-Fi, Bluetooth, commercial game, or speed against Windows.
 Steps for that: [REAL-PC-TEST.md](REAL-PC-TEST.md). Known and harmless: Flatpak's folder is listed twice
 in the environment of background services.
+
+## 0.8 (28 Dec 2026)
+
+**Cost of the red glass look.** 0.7's windows without the icon index against 0.8's with it. Installed system in a virtual
+machine, 4 GB of memory, no graphics card, no blur. Each window was opened four to six times; medians. Memory
+is PSS of the window's process, processor time counts its first 2.2 seconds.
+
+| Window | Memory 0.7 | Memory 0.8 | Processor 0.7 | Processor 0.8 |
+|---|---|---|---|---|
+| Start menu | 74.4 MB | 52.4 MB | 0.68 s | 0.39 s |
+| Games | 76.2 MB | 55.2 MB | 1.42 s | 0.40 s |
+| Settings | 76.7 MB | 56.8 MB | 0.71 s | 0.83 s |
+
+The new look alone costs about 1 MB per window (Start menu, both without the index: 74.4 and 75.6 MB); the
+index of all icons saves more than 20 MB. The PC was also building the ISO during the Games and Settings
+runs, so those processor times are rough; the memory figures do not depend on that. The taskbar program
+uses about 1.5 MB more (6.2 to 7.7 MB).
+
+Blur was only looked at with software graphics, where the taskbar's picture did not refresh. Vortex never
+turns it on there; on a real graphics card it is untested.
+
+**Release check.** `Vortex-0.8-amd64.iso`, 2,020,474,880 bytes, SHA-256
+`0d7eeff45ed60d8a2c055e3be510a0d22c1974f64f393ac2502a3bbb1e357cbc`. After the build only the colours of the two
+start menus were changed on the ISO; the packed system is the one that was tested. All 292 checksums on it match.
+
+| Check, in virtual machines | Result |
+|---|---|
+| Files compared with the source | 211 files, 0 differences |
+| Start from the ISO: BIOS, UEFI, Secure Boot | Welcome window in all three |
+| Install next to a stand-in for Windows, Secure Boot on (before the menu colours) | 11 minutes; no failed services after two starts; all Windows files and its boot loader unchanged |
+| Memory of windows on that system | Start menu 49.8 MB, Games 51.4 MB |
+| Continue playing | starts the game; Gaming Mode on, and off again after it |
+
+Not tested again for 0.8: installing on an empty disk, Streaming and AI (their code did not change). Not tested
+at all: real PCs, graphics cards and real blur.

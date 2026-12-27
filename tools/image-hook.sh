@@ -77,6 +77,13 @@ for script in /etc/X11/Xsession.d/20flatpak /etc/profile.d/flatpak.sh; do
     install -m644 /usr/share/vortex/flatpak-env.sh "$script"
 done
 
+# An index of all icons. Without it every program searches thousands of files itself,
+# which cost 22 MB and a quarter of a second per window (docs/MEASUREMENT.md, 0.8).
+for theme in Vortex Papirus Papirus-Dark hicolor; do
+    gtk-update-icon-cache --quiet --force "/usr/share/icons/$theme"
+    test -s "/usr/share/icons/$theme/icon-theme.cache"
+done
+
 rm -f /etc/dpkg/dpkg.cfg.d/vortex-build      # only speeds up the image build
 
 # Record the real result of the steps above for the service audit.

@@ -26,56 +26,70 @@ ADMIN = [*system.PKEXEC, f"{LIB}/vortex_admin.py"]
 EFFECTS = "/usr/local/bin/vortex-effects"
 CSS = b"""
 * { font-family: "Inter", "DejaVu Sans", sans-serif; }
-window, .panel { color: #F1F6FF; }
-window.vortex { background-color: #0C1524; }
-window.vortex.glass { background-color: rgba(12, 21, 36, 0.80); }
-window.popup { background-color: #101D30; }
+window, .panel { color: #FFF3F4; }
+window.vortex { background-color: #12090C;
+  background-image: radial-gradient(circle at 88% 0%, rgba(255,36,62,.26), rgba(255,36,62,0) 58%),
+    radial-gradient(circle at 0% 100%, rgba(150,10,36,.22), rgba(150,10,36,0) 52%); }
+window.vortex.glass { background-color: rgba(18, 9, 12, 0.72); }
+window.popup { background-color: #160B0E; }
 window.popup.glass { background-color: transparent; }
 window.popup:not(.glass) .panel { border-radius: 0; }
-.panel { background-color: #101D30; border: 1px solid #38556B; border-radius: 14px; }
-.glass .panel { background-image: linear-gradient(to bottom, rgba(38,60,86,.80), rgba(12,21,36,.82));
-  border: 1px solid rgba(166,200,226,.32); }
-.side { background-color: rgba(6,12,22,.38); border-right: 1px solid rgba(166,200,226,.14); }
-.card { background-color: rgba(120,160,200,.11); border: 1px solid rgba(166,200,226,.15);
-  border-radius: 11px; padding: 14px; }
-.cover { background-image: linear-gradient(to bottom, rgba(70,110,150,.34), rgba(20,36,58,.55));
-  border: 1px solid rgba(166,200,226,.16); border-radius: 8px; }
-.title { font-size: 21px; font-weight: 600; }
+.panel { background-color: #160B0E; border: 1px solid #6B2B36; border-radius: 18px;
+  background-image: radial-gradient(circle at 100% 0%, rgba(255,36,62,.24), rgba(255,36,62,0) 62%); }
+.glass .panel { background-color: rgba(18,9,12,.70); border: 1px solid rgba(255,190,198,.30); }
+.side { background-color: rgba(6,2,3,.36); border-right: 1px solid rgba(255,190,198,.12); }
+.card { background-image: linear-gradient(to bottom, rgba(255,205,212,.105), rgba(255,170,180,.055));
+  border: 1px solid rgba(255,190,198,.15); border-top-color: rgba(255,215,220,.30); border-radius: 14px; padding: 14px; }
+.hero { background-image: radial-gradient(circle at 82% 40%, rgba(255,120,92,.55), rgba(255,120,92,0) 48%),
+    linear-gradient(to right, #6E0B1F, #D9152F);
+  border: 1px solid rgba(255,215,220,.34); border-radius: 18px; padding: 16px 18px; }
+.hero .dim { color: #FFE1E4; }
+.hero button { background: #FFFFFF; color: #A60C26; border-color: #FFFFFF; font-weight: 600; }
+.hero button:hover { background: #FFE1E4; }
+.hero button:focus { border-color: #12090C; }
+.cover { background-image: linear-gradient(to bottom, rgba(255,80,96,.30), rgba(40,14,20,.60));
+  border: 1px solid rgba(255,190,198,.18); border-radius: 12px; }
+.plate { background-image: linear-gradient(to bottom, #4A3A40, #1C1115); border: 1px solid rgba(255,255,255,.22);
+  border-radius: 24%; }
+.title { font-size: 22px; font-weight: 700; }
 .head { font-size: 14px; font-weight: 600; }
-.dim { color: #A4B7CB; font-size: 12px; }
-.accent { color: #69EBC6; }
+.dim { color: #D2B4B9; font-size: 12px; }
+.accent { color: #FF6B78; }
 .warn { color: #FFC46B; }
-button { background: rgba(120,160,200,.13); color: #F1F6FF; border: 1px solid rgba(166,200,226,.18);
-  border-radius: 9px; padding: 7px 15px; box-shadow: none; text-shadow: none;
+.good { color: #86E3AE; }
+button { background: rgba(255,190,198,.12); color: #FFF3F4; border: 1px solid rgba(255,190,198,.18);
+  border-radius: 11px; padding: 7px 15px; box-shadow: none; text-shadow: none;
   transition: background 120ms ease-out, border-color 120ms ease-out; }
-button:hover { background: rgba(120,170,210,.27); }
-button:focus { border-color: #69EBC6; }
-button:disabled { color: #71849A; background: rgba(120,160,200,.05); }
-button.suggested, button:checked { background: #69EBC6; color: #06281F; border-color: #69EBC6; }
-button.suggested:hover { background: #8AF3D5; }
-button.suggested:disabled { background: rgba(105,235,198,.18); color: #71849A; border-color: transparent; }
-button.danger:hover { background: #C8435A; }
-button.tile { background: transparent; border-color: transparent; padding: 9px 5px; }
-button.tile:hover, button.tile:focus { background: rgba(120,170,210,.22); border-color: rgba(166,200,226,.25); }
-button.row { background: transparent; border-color: transparent; padding: 7px 9px; }
-button.row:hover { background: rgba(120,170,210,.22); }
-button.row:focus { border-color: rgba(105,235,198,.55); }
-button.row:checked { background: rgba(105,235,198,.17); color: #69EBC6; border-color: transparent; }
-entry, combobox button, spinbutton { background: rgba(4,10,20,.50); color: #F1F6FF;
-  border: 1px solid rgba(166,200,226,.24); border-radius: 9px; padding: 7px 11px; box-shadow: none; }
-entry:focus { border-color: #69EBC6; }
-treeview.view, textview, textview text { background-color: rgba(4,10,20,.42); color: #E4EDF8; }
-treeview.view:disabled { color: #7F93A8; }
-treeview.view:selected { background-color: rgba(105,235,198,.26); color: #FFFFFF; }
-treeview.view header button { border-radius: 0; background: rgba(120,160,200,.12); border: none; }
-scale trough { background: rgba(120,160,200,.24); border-radius: 5px; min-height: 5px; border: none; }
-scale highlight { background: #69EBC6; border-radius: 5px; }
-scale slider { background: #F1F6FF; border-radius: 9px; min-width: 17px; min-height: 17px; margin: -7px; }
+button:hover { background: rgba(255,150,162,.26); }
+button:focus { border-color: #FF6B78; }
+button:disabled { color: #9A7A80; background: rgba(255,190,198,.05); }
+button.suggested, button:checked { background: linear-gradient(to bottom, #E5203A, #C20F2A); color: #FFFFFF; border-color: #FF5A68; }
+button.suggested:hover { background: linear-gradient(to bottom, #F03049, #D0142F); }
+button.suggested:focus, button:checked:focus { border-color: #FFFFFF; }
+button.suggested:disabled { background: rgba(255,64,85,.16); color: #9A7A80; border-color: transparent; }
+button.danger { color: #FFC46B; }
+button.danger:hover { background: #FFB347; color: #2A1200; }
+button.tile { background: transparent; border-color: transparent; border-radius: 16px; padding: 9px 5px; }
+button.tile:hover, button.tile:focus { background: rgba(255,120,136,.18); border-color: rgba(255,190,198,.28); }
+button.row { background: transparent; border-color: transparent; padding: 6px 9px; }
+button.row:hover { background: rgba(255,120,136,.18); }
+button.row:focus { border-color: rgba(255,107,120,.65); }
+button.row:checked { background: rgba(255,64,85,.26); color: #FFFFFF; border-color: transparent; }
+entry, combobox button, spinbutton { background: rgba(8,3,5,.52); color: #FFF3F4;
+  border: 1px solid rgba(255,190,198,.24); border-radius: 11px; padding: 7px 11px; box-shadow: none; }
+entry:focus { border-color: #FF6B78; }
+treeview.view, textview, textview text { background-color: rgba(8,3,5,.42); color: #FBE9EB; }
+treeview.view:disabled { color: #A5868C; }
+treeview.view:selected { background-color: rgba(229,32,58,.62); color: #FFFFFF; }
+treeview.view header button { border-radius: 0; background: rgba(255,190,198,.11); border: none; }
+scale trough { background: rgba(255,190,198,.22); border-radius: 5px; min-height: 5px; border: none; }
+scale highlight { background: #F0304A; border-radius: 5px; }
+scale slider { background: #FFF3F4; border-radius: 9px; min-width: 17px; min-height: 17px; margin: -7px; }
 scrolledwindow, viewport, list, row { background: transparent; border: none; }
-switch { background: rgba(120,160,200,.25); border-radius: 14px; border: none; }
-switch:checked { background: #69EBC6; }
-switch slider { background: #F1F6FF; border-radius: 14px; min-width: 21px; min-height: 21px; border: none; }
-menu, .background.csd { background-color: #14233A; color: #F1F6FF; }
+switch { background: rgba(255,190,198,.22); border-radius: 14px; border: none; }
+switch:checked { background: #E5203A; }
+switch slider { background: #FFF3F4; border-radius: 14px; min-width: 21px; min-height: 21px; border: none; }
+menu, .background.csd { background-color: #241116; color: #FFF3F4; }
 """
 
 
@@ -91,7 +105,7 @@ def install_css():
                                              Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
     settings = Gtk.Settings.get_default()
     settings.set_property("gtk-application-prefer-dark-theme", True)
-    settings.set_property("gtk-icon-theme-name", "Papirus-Dark")
+    settings.set_property("gtk-icon-theme-name", "Vortex")
 
 
 def css(widget, *names):
@@ -106,6 +120,24 @@ def label(text, *classes, wrap=False, x=0.0):
         item.set_line_wrap(True)
         item.set_max_width_chars(68)
     return css(item, *classes)
+
+
+def app_icon(icon, size):
+    """An app's icon. One that is not ours gets a glass tile behind it, so that all have one shape."""
+    image = Gtk.Image.new_from_gicon(icon, Gtk.IconSize.DND)
+    found = Gtk.IconTheme.get_default().lookup_by_gicon(icon, size, Gtk.IconLookupFlags.FORCE_SIZE)
+    path = found.get_filename() if found else ""
+    if path and ("/icons/Vortex/" in path or path.endswith("/apps/vortex.svg")):
+        image.set_pixel_size(size)
+        return image
+    image.set_pixel_size(round(size * 0.64))
+    plate = css(Gtk.Box(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER), "plate")
+    inset = max(1, round(size * 0.05))                     # our own tiles have a small margin too
+    plate.set_size_request(size - 2 * inset, size - 2 * inset)
+    for side in ("start", "end", "top", "bottom"):
+        getattr(plate, "set_margin_" + side)(inset)
+    plate.pack_start(image, True, True, 0)
+    return plate
 
 
 def button(text, action, *classes, icon=None):
@@ -254,7 +286,7 @@ def app_name(info):
 
 class StartMenu(Window):
     def __init__(self, app):
-        super().__init__(app, "Start", 620, 640, popup=True)
+        super().__init__(app, "Start", 640, 690, popup=True)
         width, height = self.size
         self.move(self.area.x + 8, self.area.y + self.area.height - height - 8)
         self.apps = sorted((a for a in Gio.AppInfo.get_all() if a.should_show() and a.get_id() not in HIDDEN
@@ -307,9 +339,7 @@ class StartMenu(Window):
     def tile(self, info):
         item = Gtk.Button()
         inner = box(True, 6)
-        icon = Gtk.Image.new_from_gicon(info.get_icon() or Gio.ThemedIcon.new("application-x-executable"),
-                                        Gtk.IconSize.DND)
-        icon.set_pixel_size(40)
+        icon = app_icon(info.get_icon() or Gio.ThemedIcon.new("application-x-executable"), 48)
         name = label(app_name(info), x=0.5)
         name.set_ellipsize(Pango.EllipsizeMode.END)
         name.set_max_width_chars(13)
@@ -323,9 +353,7 @@ class StartMenu(Window):
     def line(self, info):
         item = Gtk.Button()
         inner = box(False, 12)
-        icon = Gtk.Image.new_from_gicon(info.get_icon() or Gio.ThemedIcon.new("application-x-executable"),
-                                        Gtk.IconSize.LARGE_TOOLBAR)
-        icon.set_pixel_size(26)
+        icon = app_icon(info.get_icon() or Gio.ThemedIcon.new("application-x-executable"), 30)
         inner.add(icon)
         inner.add(label(app_name(info)))
         item.add(inner)
@@ -342,6 +370,15 @@ class StartMenu(Window):
         self.first = found[0] if query and found else None
         if not query:
             by_id = {a.get_id(): a for a in self.apps}
+            hero = box(False, 14, "hero")
+            words = box(True, 2)
+            words.add(label("Ready to play?", "title"))
+            words.add(label("Your whole library, with Gaming Mode on by itself.", "dim"))
+            hero.pack_start(words, True, True, 0)
+            games = button("Games", lambda: (shell("games"), self.close()), icon=None)
+            games.set_valign(Gtk.Align.CENTER)
+            hero.add(games)
+            self.body.add(hero)
             self.body.add(label("Pinned", "head"))
             grid = Gtk.Grid(column_homogeneous=True, row_spacing=4, column_spacing=4)
             shown = [by_id[i] for i in (system.load_settings()["pinned"] or PINNED) if i in by_id][:12]
@@ -367,12 +404,12 @@ class Quick(Window):
         wifi = system.run(["/usr/bin/nmcli", "radio", "wifi"])[1].strip() == "enabled"
         quiet = system.run(["/usr/bin/dunstctl", "is-paused"])[1].strip() == "true"
         toggles = (
-            ("Wi-Fi", "network-wireless", wifi, lambda on: system.run(
+            ("Wi-Fi", "vortex-wifi", wifi, lambda on: system.run(
                 ["/usr/bin/nmcli", "radio", "wifi", "on" if on else "off"])),
             ("Do not disturb", "notifications-disabled", quiet, lambda on: system.run(
                 ["/usr/bin/dunstctl", "set-paused", "true" if on else "false"])),
-            ("Glass effects", "preferences-desktop-theme", glass(), self.effects),
-            ("Game overlay", "utilities-system-monitor", system.load_settings()["overlay"],
+            ("Glass effects", "vortex-glass", glass(), self.effects),
+            ("Game overlay", "vortex-overlay", system.load_settings()["overlay"],
              lambda on: system.save_settings({"overlay": on})))
         for index, (text, icon, active, action) in enumerate(toggles):
             item = Gtk.ToggleButton(active=active)
@@ -446,7 +483,7 @@ def slider_row(icon, value, change):
 def volume_row():
     """The sound system starts on first use, so the level may take a moment."""
     import time
-    row = slider_row("audio-volume-high", 0, lambda v: system.run(
+    row = slider_row("vortex-volume", 0, lambda v: system.run(
         ["/usr/bin/wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{v:.2f}"]))
     scale = row.get_children()[1]
     row.set_sensitive(False)
@@ -502,7 +539,7 @@ class Settings(Window):
             group = group or tab
             tab.set_mode(False)
             inner = box(False, 11)
-            inner.add(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.LARGE_TOOLBAR))
+            inner.add(app_icon(Gio.ThemedIcon.new(icon), 28))
             inner.add(label(title))
             tab.add(inner)
             tab.connect("toggled", lambda w, k=key: w.get_active() and self.show_page(k))
@@ -647,7 +684,7 @@ class Settings(Window):
             for net in found:
                 row = box(False, 12)
                 row.add(label(f"{net['signal']:>3}%", "dim"))
-                row.pack_start(label(net["ssid"], *(["accent"] if net["active"] else [])), True, True, 0)
+                row.pack_start(label(net["ssid"], *(["good"] if net["active"] else [])), True, True, 0)
                 row.add(label("Connected" if net["active"] else "Secured" if net["secure"] else "Open", "dim"))
                 item = Gtk.Button()
                 item.add(row)
@@ -985,9 +1022,7 @@ class Software(AdminWindow):
                 group = item["group"]
                 self.body.add(label(group, "head"))
             card = box(False, 14, "card")
-            icon = Gtk.Image.new_from_icon_name(item["icon"], Gtk.IconSize.DIALOG)
-            icon.set_pixel_size(40)
-            card.add(icon)
+            card.add(app_icon(Gio.ThemedIcon.new(item["icon"]), 44))
             words = box(True, 2)
             words.add(label(item["name"], "head"))
             words.add(label(item["summary"], "dim", wrap=True))
@@ -1153,7 +1188,7 @@ class Drivers(AdminWindow):
             name.set_ellipsize(3)
             text.add(name)
             row.pack_start(text, True, True, 0)
-            row.add(label(words, "accent" if not attention else "warn"))
+            row.add(label(words, "good" if not attention else "warn"))
             self.list.add(row)
         self.advice.show_all()
         self.list.show_all()

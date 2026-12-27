@@ -184,6 +184,13 @@ the live polkit rule. Turned back on: `fstrim.timer`, `dpkg-db-backup.timer`,
 | `vortex-browser` | taskbar button for the user's default browser, in the background slice |
 | `ristretto.xml`, `galculator.conf` | picture viewer without a thumbnail service; readable calculator colours |
 
+## 0.8 look
+
+| File | Why |
+|---|---|
+| `/usr/share/icons/Vortex/` | icons, made by `tools/make-icons.py`; its `icon-theme.cache` and Papirus's are made in the image |
+| `50-vortex.conf`, `themes/Vortex/gtk-3.0/gtk.css` | login screen with the desktop's picture and colours |
+
 ## 0.7 image files
 
 | File | Role |

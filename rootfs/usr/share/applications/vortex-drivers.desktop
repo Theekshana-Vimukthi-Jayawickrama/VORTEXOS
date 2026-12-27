@@ -3,6 +3,6 @@ Name=Drivers
 Type=Application
 Comment=Check your hardware and install graphics drivers
 Exec=/usr/local/bin/vortex-shell drivers
-Icon=preferences-system
+Icon=vortex-drivers
 Categories=System;Settings;HardwareSettings;
 Terminal=false

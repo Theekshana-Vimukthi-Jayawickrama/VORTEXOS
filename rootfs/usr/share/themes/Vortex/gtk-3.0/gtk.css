@@ -1,0 +1,14 @@
+/* Vortex colours for the login screen, on top of GTK's own dark theme. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+* { text-shadow: none; box-shadow: none; outline-color: transparent; }
+#panel_window { background-image: none; background-color: rgba(10, 5, 7, .60); color: #FFF3F4; border: none; }
+#login_window { background-color: #160B0E; color: #FFF3F4; border: 1px solid #6B2B36; border-radius: 18px;
+  background-image: radial-gradient(circle at 100% 0%, rgba(255,36,62,.26), rgba(255,36,62,0) 62%); }
+#login_window #content_frame, #login_window #buttonbox_frame, #login_window #user_combobox { background: none; border: none; }
+#login_window button, #login_window combobox button { background-image: none; background-color: #34171F; color: #FFF3F4;
+  border: 1px solid #6B2B36; border-radius: 11px; }
+#login_window #login_button { background-image: linear-gradient(to bottom, #E5203A, #C20F2A); color: #FFFFFF; border-color: #FF5A68; }
+#login_window entry { background-image: none; background-color: #0E0709; color: #FFF3F4; border: 1px solid #6B2B36; border-radius: 11px; }
+#login_window entry:focus, #login_window button:focus { border-color: #FF6B78; box-shadow: none; }
+menu { background-color: #241116; color: #FFF3F4; border: 1px solid #6B2B36; }
+menuitem:hover { background-color: #5A1D29; }

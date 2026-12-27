@@ -168,7 +168,7 @@ class Build(unittest.TestCase):
         build = recipe()
         for option in ("--distribution trixie", "--architectures amd64", "--apt-recommends false",
                        '--debootstrap-options "--variant=minbase"', '--backports "$backports"',
-                       "nomodeset", "zswap.enabled=0", "--iso-volume VORTEX_07"):
+                       "nomodeset", "zswap.enabled=0", "--iso-volume VORTEX_08"):
             self.assertIn(option, build)
         self.assertIn(f"version={vortex.VERSION}\n", build)
 
@@ -226,8 +226,34 @@ class Build(unittest.TestCase):
     def test_every_rootfs_file_is_documented(self):
         services = text("docs/SERVICES.md") + text("docs/ARCHITECTURE.md")
         for path in FS.rglob("*"):
-            if path.is_file():
+            if path.is_file() and "icons/Vortex" not in path.as_posix():
                 self.assertIn(path.name, services, path)
+
+    def test_icons_come_from_the_script(self):
+        import runpy
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            runpy.run_path(str(ROOT / "tools/make-icons.py"))["main"](folder)
+            made, kept = Path(folder) / "usr/share/icons/Vortex", FS / "usr/share/icons/Vortex"
+            names = {p.relative_to(made).as_posix() for p in made.rglob("*") if p.is_file()}
+            self.assertEqual(names, {p.relative_to(kept).as_posix() for p in kept.rglob("*") if p.is_file()})
+            for name in names:
+                self.assertEqual((made / name).read_text(), (kept / name).read_text(), name)
+
+    def test_taskbar_and_menu_icons_exist(self):
+        found = re.findall(r"/usr/share/icons/Vortex/\S+", text("rootfs/etc/X11/icewm/toolbar") + text("rootfs/etc/X11/icewm/menu"))
+        self.assertGreater(len(found), 8)
+        for name in found:
+            self.assertTrue((FS / name.lstrip("/")).is_file(), name)
+
+    def test_red_look_stays_readable(self):
+        import vortex_ui as ui
+        for back in ("#E5203A", "#C20F2A", "#D9152F"):       # white on red buttons
+            self.assertGreaterEqual(ui.contrast_ratio("#FFFFFF", back), 4.5, back)
+        css = text("vortex_shell.py")
+        for fore in ("#D2B4B9", "#86E3AE", "#FFC46B", "#FF6B78"):
+            self.assertIn(fore, css)
+            self.assertGreaterEqual(ui.contrast_ratio(fore, "#241116"), 4.5, fore)
 
 
 if __name__ == "__main__":

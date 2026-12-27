@@ -81,7 +81,14 @@ so it can be tested alone.
 | During games | Gaming Mode stops picom; fullscreen windows bypass it even before that | none |
 | Notifications | dunst (`dunstrc`), started by D-Bus at the first notification | none until then |
 | Start menu and apps | GTK 3 windows | none |
-| Look | `default.theme`, title buttons `closeA.xpm`, `closeI.xpm`, `maximizeA.xpm`, `maximizeI.xpm`, `minimizeA.xpm`, `minimizeI.xpm`, `restoreA.xpm`, `restoreI.xpm`, `theme`, `wallpaper.png`, `vortex.svg`, `settings.ini`, `gtk.css`; original artwork from `tools/make-artwork.py` | wallpaper pixmap only |
+| Look | `default.theme`, title buttons `closeA.xpm`, `closeI.xpm`, `maximizeA.xpm`, `maximizeI.xpm`, `minimizeA.xpm`, `minimizeI.xpm`, `restoreA.xpm`, `restoreI.xpm`, title bar `titleAS.xpm`, `titleAT.xpm`, `titleAB.xpm`, `titleIS.xpm`, `titleIT.xpm`, `titleIB.xpm`, `taskbarbg.xpm`, `theme`, `wallpaper.png`, `vortex.svg`, `settings.ini`, `gtk.css`, login screen `50-vortex.conf`; original artwork from `tools/make-artwork.py` and `tools/make-icons.py` | wallpaper pixmap only |
+
+**Red glass (0.8).** Colours, gradients and icons are fixed files: nothing moves by itself and no program
+stays in memory for the look. PCs without a graphics driver get the same colours without blur. Red marks
+what you can press or have chosen; warnings are amber and good news is green, so red never means both.
+The icon theme `Vortex` (71 small SVG files) is original work in the rounded style of current systems.
+Other programs keep their own logos, on a matching tile. An index of all icons makes windows open with
+less memory than before ([measured](MEASUREMENT.md)).
 
 `vortex-session` (`vortex_session.py`) runs once at login: wallpaper, saved
 display mode, keyboard, screen timeout, effects, the password agent on

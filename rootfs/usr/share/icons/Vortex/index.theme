@@ -1,0 +1,27 @@
+[Icon Theme]
+Name=Vortex
+Comment=Red glass icons made for Vortex OS
+Inherits=Papirus-Dark,hicolor
+Example=applications-games
+Directories=48x48/apps,48x48/places,48x48/actions
+
+[48x48/apps]
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Applications
+
+[48x48/places]
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Places
+
+[48x48/actions]
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Actions

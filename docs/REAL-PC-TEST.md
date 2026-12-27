@@ -22,6 +22,9 @@ Nothing on the PC's disks changes in this part.
 7. Pair a Bluetooth device, plug in a controller, change the volume and brightness with
    the keys, close and open the lid.
 
+8. Look: with a graphics driver, windows are see-through with blur behind them. Open two programs: the
+   taskbar must show both at once. If it does not, turn off Glass effects in quick settings and note it.
+
 Without NVIDIA's own driver, an NVIDIA card runs slowly here. That is expected.
 
 ## Part 2: install and test games

@@ -1,17 +1,17 @@
 # Right-click menu. Apps other than games run in the
 # lower-priority background slice with a high oom_score_adj (see docs).
-prog "Games" applications-games /usr/local/bin/vortex-shell games
-prog "Drivers" preferences-system /usr/local/bin/vortex-shell drivers
-prog "Web browser" web-browser /usr/local/bin/vortex-browser
-prog "Files" system-file-manager /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/pcmanfm
+prog "Games" /usr/share/icons/Vortex/48x48/apps/applications-games.svg /usr/local/bin/vortex-shell games
+prog "Drivers" /usr/share/icons/Vortex/48x48/apps/preferences-system.svg /usr/local/bin/vortex-shell drivers
+prog "Web browser" /usr/share/icons/Vortex/48x48/apps/web-browser.svg /usr/local/bin/vortex-browser
+prog "Files" /usr/share/icons/Vortex/48x48/apps/system-file-manager.svg /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/pcmanfm
 prog "Music and video" vlc /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/vlc
 separator
-menu "Settings" preferences-system {
-    prog "Network icon (Wi-Fi)" network-wireless /usr/bin/nm-applet
-    prog "Network connections" preferences-system-network /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/nm-connection-editor
-    prog "Sound" audio-volume-high /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/pavucontrol
-    prog "Bluetooth" bluetooth /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/blueman-manager
-    prog "Displays" video-display /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/arandr
+menu "Settings" /usr/share/icons/Vortex/48x48/apps/preferences-system.svg {
+    prog "Network icon (Wi-Fi)" /usr/share/icons/Vortex/48x48/apps/network-wireless.svg /usr/bin/nm-applet
+    prog "Network connections" /usr/share/icons/Vortex/48x48/apps/preferences-system-network.svg /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/nm-connection-editor
+    prog "Sound" /usr/share/icons/Vortex/48x48/apps/audio-volume-high.svg /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/pavucontrol
+    prog "Bluetooth" /usr/share/icons/Vortex/48x48/apps/bluetooth.svg /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/blueman-manager
+    prog "Displays" /usr/share/icons/Vortex/48x48/apps/video-display.svg /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/arandr
 }
-menuprog "All programs" folder /usr/bin/icewm-menu-fdo --seps -S --limit-max-len=42
-prog "Terminal (advanced)" utilities-terminal /usr/bin/xterm
+menuprog "All programs" /usr/share/icons/Vortex/48x48/places/folder.svg /usr/bin/icewm-menu-fdo --seps -S --limit-max-len=42
+prog "Terminal (advanced)" /usr/share/icons/Vortex/48x48/apps/utilities-terminal.svg /usr/bin/xterm

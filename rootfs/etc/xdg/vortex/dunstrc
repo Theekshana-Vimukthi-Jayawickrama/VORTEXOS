@@ -7,7 +7,7 @@
     notification_limit = 4
     corner_radius = 12
     frame_width = 1
-    frame_color = "#38556B"
+    frame_color = "#6B2B36"
     separator_color = frame
     padding = 13
     horizontal_padding = 15
@@ -15,7 +15,7 @@
     font = Inter 10
     markup = full
     format = "<b>%s</b>\n%b"
-    icon_theme = Papirus-Dark
+    icon_theme = Vortex, Papirus-Dark
     enable_recursive_icon_lookup = true
     max_icon_size = 44
     history_length = 50
@@ -23,15 +23,15 @@
     mouse_left_click = do_action, close_current
     mouse_right_click = close_current
 [urgency_low]
-    background = "#101D30"
-    foreground = "#A4B7CB"
+    background = "#1A0D11"
+    foreground = "#D2B4B9"
     timeout = 5
 [urgency_normal]
-    background = "#101D30"
-    foreground = "#F1F6FF"
+    background = "#1A0D11"
+    foreground = "#FFF3F4"
     timeout = 7
 [urgency_critical]
     background = "#3A1722"
     foreground = "#FFFFFF"
-    frame_color = "#C8435A"
+    frame_color = "#E5203A"
     timeout = 0

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8 (28 Dec 2026)
+
+**A new look for gaming: red glass**
+- Black glass with a red glow in every window, the taskbar, boot menu, login screen and installer.
+- 71 icons made for Vortex, in one rounded modern shape. Other programs keep their own logo on a matching tile.
+- Start menu: a direct way to your games. Games: **Continue playing** starts the last game with one press.
+- Red marks what you can press, amber warns, green means it works.
+
+**Lighter, not heavier**
+- Windows of Vortex use 52 to 57 MB instead of 74 to 77 MB, because icons now have an index.
+- Nothing in the new look moves or stays in memory. PCs without a graphics driver get it without blur.
+
 ## 0.7 (27 Dec 2026)
 
 **New: Streaming and AI** ([docs/MODES.md](docs/MODES.md))

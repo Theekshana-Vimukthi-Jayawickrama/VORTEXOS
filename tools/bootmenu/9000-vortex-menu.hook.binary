@@ -8,3 +8,8 @@ done
 [ ! -f isolinux/isolinux.cfg ] || sed -i 's/^timeout 0$/timeout 150/' isolinux/isolinux.cfg
 [ ! -f isolinux/menu.cfg ] || sed -i 's/^menu title .*/menu title Choose what to start/' isolinux/menu.cfg
 [ ! -f boot/grub/config.cfg ] || sed -i 's/^set default=0$/set default=0\nset timeout=15/' boot/grub/config.cfg
+# The colours of the rest of the system.
+[ ! -f isolinux/stdmenu.cfg ] || sed -i 's/#76a1d0ff/#ffc20f2a/' isolinux/stdmenu.cfg
+theme=boot/grub/live-theme/theme.txt
+[ ! -f "$theme" ] || sed -i -E 's/^(title-text:).*/\1 ""/; s/(selected_item_color *= *).*/\1"#FF6B78"/; s/([^_]item_color = ).*/\1"#D2B4B9"/
+    s/(text_color = ).*/\1"#FFFFFF"/; s/(fg_color = ).*/\1"#C20F2A"/; s/(bg_color = ).*/\1"#34171F"/; s/(border_color = ).*/\1"#6B2B36"/' "$theme"

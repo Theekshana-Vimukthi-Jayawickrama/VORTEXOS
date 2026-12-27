@@ -10,10 +10,10 @@ navigation: widget
 strings:
   productName: "Vortex OS"
   shortProductName: "Vortex"
-  version: "0.7"
-  shortVersion: "0.7"
-  versionedName: "Vortex OS 0.7"
-  shortVersionedName: "Vortex 0.7"
+  version: "0.8"
+  shortVersion: "0.8"
+  versionedName: "Vortex OS 0.8"
+  shortVersionedName: "Vortex 0.8"
   bootloaderEntryName: "Vortex OS"
   productUrl: "https://github.com/Theekshana-Vimukthi-Jayawickrama/VORTEXOS"
 images:
@@ -21,9 +21,9 @@ images:
   productLogo: "logo.png"
   productWelcome: "welcome.png"
 style:
-  SidebarBackground: "#0C1626"
-  SidebarText: "#C6D5E6"
-  SidebarTextCurrent: "#06281F"
-  SidebarBackgroundCurrent: "#69EBC6"
+  SidebarBackground: "#12090C"
+  SidebarText: "#EBD5D8"
+  SidebarTextCurrent: "#FFFFFF"
+  SidebarBackgroundCurrent: "#D9152F"
 slideshow: "show.qml"
 slideshowAPI: 2

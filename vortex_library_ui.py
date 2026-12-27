@@ -87,6 +87,8 @@ class Games(shell.Window):
         head.add(self.search)
         head.add(button("Add a game", self.add_menu, "suggested"))
         page.add(head)
+        self.hero = box(False, 18, "hero")
+        page.add(self.hero)
         self.tabs = box(False, 6)
         page.add(self.tabs)
         self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=3,
@@ -131,7 +133,7 @@ class Games(shell.Window):
         in_background(core.games, done)
 
     def fill(self):
-        for old in self.tabs.get_children() + self.flow.get_children() + self.empty.get_children():
+        for old in self.hero.get_children() + self.tabs.get_children() + self.flow.get_children() + self.empty.get_children():
             old.destroy()
         present = {g["source"] for g in self.games}
         for key, title in FILTERS:
@@ -140,6 +142,18 @@ class Games(shell.Window):
                 self.tabs.add(item)
         self.shown = [g for g in self.games if self.filter in ("all", g["source"])
                       and shell.system.matches(self.search.get_text(), g["title"], core.SOURCE_NAMES[g["source"]])]
+        last = next((g for g in self.games if g["played"].get("last") and not g["missing"]), None)
+        if last:                                         # the list starts with the game played last
+            self.hero.add(picture(last, 64, 84))
+            words = box(True, 3)
+            words.set_valign(Gtk.Align.CENTER)
+            words.add(label("Continue playing", "dim"))
+            words.add(label(last["title"], "title"))
+            words.add(label(core.played_text(last["played"]), "dim"))
+            self.hero.pack_start(words, True, True, 0)
+            play = button("Play", lambda: (self.open(last), self.play()))
+            play.set_valign(Gtk.Align.CENTER)
+            self.hero.add(play)
         for game in self.shown[:400]:
             self.flow.add(self.tile(game))
         if not present - {"native"}:
@@ -147,6 +161,7 @@ class Games(shell.Window):
             self.empty.add(label("Sign in to a store below, or press Add a game to use a game that is already on a "
                                  "drive or a setup file you own. Vortex finds what it needs.", "dim", wrap=True))
         self.stack.get_child_by_name("grid").show_all()
+        self.hero.set_visible(bool(last) and not self.search.get_text())
         self.empty.set_visible(bool(self.empty.get_children()))
 
     def choose(self, key):

@@ -3,17 +3,19 @@
 A light gaming system for PCs, based on Debian 13. Try it from a USB stick,
 then install it next to Windows or on its own disk. No Linux commands needed.
 
-**Status: 0.7 test release.** Installing, dual boot, updates, restore points,
+**Status: 0.8 test release.** Installing, dual boot, updates, restore points,
 the desktop and Gaming Mode work in virtual machines (UEFI and BIOS). It has
 **not yet been tested on real graphics cards**, and no game FPS has been
 measured. Use a spare PC or a spare disk, and back up first.
+
+![Vortex desktop with the Start menu open](docs/images/desktop.jpg)
 
 ## What you get
 
 | | |
 |---|---|
 | Desktop | Start menu with search, taskbar, quick settings and notifications, Settings, Files, Task Manager, window snapping. Windows shortcuts work: Win, Win+E, Win+I, Win+A, Win+L, Win+arrows, Ctrl+Shift+Esc. |
-| Glass look | Transparency, blur and animations on PCs with a real graphics driver; plain and fast on weak PCs; always off during games. |
+| Red glass look | Own modern icons in one shape. Transparency, blur and animations on PCs with a real graphics driver; plain and fast on weak PCs; always off during games. |
 | Games | One library for Steam, Epic, GOG, Lutris and your own Windows games: add a folder, a setup file or a program, and Games finds the DirectX version, the parts it needs and known anti-cheat. Runs with Proton or Wine. Four small games work offline. |
 | Web and media | Firefox is included; Google Chrome installs from Software and updates with everything else. Video, music, pictures (also WebP and HEIC), ZIP/7z/RAR, a download manager and a calculator. |
 | Gaming Mode | Turns on by itself with a game and undoes everything afterwards. [What it changes](docs/ARCHITECTURE.md#gaming-mode-for-every-game-05) |

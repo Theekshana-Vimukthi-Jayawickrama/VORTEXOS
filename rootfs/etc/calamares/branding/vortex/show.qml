@@ -11,11 +11,11 @@ Rectangle {
     ]
     function onActivate() { timer.running = true }
     function onLeave() { timer.running = false }
-    color: "#0C1626"
+    color: "#12090C"
     Image { anchors.fill: parent; source: "welcome.png"; fillMode: Image.PreserveAspectCrop; opacity: 0.85 }
     Text {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 36 }
-        text: lines[step]; color: "#F1F6FF"; font.pixelSize: 21; wrapMode: Text.WordWrap
+        text: lines[step]; color: "#FFF3F4"; font.pixelSize: 21; wrapMode: Text.WordWrap
     }
     Timer { id: timer; interval: 9000; repeat: true; running: true; onTriggered: step = (step + 1) % lines.length }
 }

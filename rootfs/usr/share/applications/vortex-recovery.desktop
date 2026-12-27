@@ -3,6 +3,6 @@ Type=Application
 Name=Recovery
 Comment=Restore points
 Exec=/usr/local/bin/vortex-shell recovery
-Icon=edit-undo
+Icon=vortex-recovery
 Categories=System;
 Terminal=false

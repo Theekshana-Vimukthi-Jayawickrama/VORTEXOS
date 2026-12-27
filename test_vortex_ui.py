@@ -9,14 +9,14 @@ ROOT = Path(__file__).parent
 
 class ThemeTests(unittest.TestCase):
     def test_palette_is_exact(self):
-        self.assertEqual(ui.BACKGROUND, "#080E19")
-        self.assertEqual(ui.SURFACE, "#172638")
-        self.assertEqual(ui.ELEVATED, "#203448")
-        self.assertEqual(ui.BORDER, "#38556B")
-        self.assertEqual(ui.HIGHLIGHT, "#668499")
-        self.assertEqual(ui.ACCENT, "#69EBC6")
-        self.assertEqual(ui.TEXT, "#F1F6FF")
-        self.assertEqual(ui.TEXT_SECONDARY, "#A4B7CB")
+        self.assertEqual(ui.BACKGROUND, "#0A0507")
+        self.assertEqual(ui.SURFACE, "#221014")
+        self.assertEqual(ui.ELEVATED, "#34171F")
+        self.assertEqual(ui.BORDER, "#6B2B36")
+        self.assertEqual(ui.HIGHLIGHT, "#9A5A66")
+        self.assertEqual(ui.ACCENT, "#FF4055")
+        self.assertEqual(ui.TEXT, "#FFF3F4")
+        self.assertEqual(ui.TEXT_SECONDARY, "#D2B4B9")
         self.assertEqual(set(ui.THEME.values()),
                          {ui.BACKGROUND, ui.SURFACE, ui.ELEVATED, ui.BORDER,
                           ui.HIGHLIGHT, ui.ACCENT, ui.TEXT, ui.TEXT_SECONDARY})
@@ -97,18 +97,18 @@ class ResourceRuleTests(unittest.TestCase):
 
     def test_game_guide_is_offline_glass(self):
         guide = (ROOT / "rootfs/usr/share/vortex/games.html").read_text()
-        self.assertIn("#080E19", guide)
-        self.assertIn("#172638", guide)
+        self.assertIn("#0A0507", guide)
+        self.assertIn("#221014", guide)
         for forbidden in ("http://", "https://", "backdrop-filter",
                          "@keyframes", "animation"):
             self.assertNotIn(forbidden, guide)
 
     def test_icewm_background_matches_and_transparency_stays_off(self):
         prefs = (ROOT / "rootfs/etc/X11/icewm/preferences").read_text()
-        self.assertIn('DesktopBackgroundColor="#080E19"', prefs)
+        self.assertIn('DesktopBackgroundColor="#0A0507"', prefs)
         self.assertIn("SupportSemitransparency=0", prefs)
         startup = (ROOT / "rootfs/etc/X11/icewm/startup").read_text()
-        self.assertIn("xsetroot -solid '#080E19'", startup)
+        self.assertIn("xsetroot -solid '#0A0507'", startup)
 
 
 if __name__ == "__main__":

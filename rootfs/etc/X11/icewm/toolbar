@@ -1,6 +1,6 @@
 # Vortex taskbar buttons. The first one is the Start button.
 prog "Start" vortex /usr/local/bin/vortex-shell start
-prog "Games" applications-games /usr/local/bin/vortex-shell games
-prog "Files" system-file-manager /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/pcmanfm
-prog "Web browser" web-browser /usr/local/bin/vortex-browser
-prog "Quick settings and notifications" preferences-system-notifications /usr/local/bin/vortex-shell quick
+prog "Games" /usr/share/icons/Vortex/48x48/apps/applications-games.svg /usr/local/bin/vortex-shell games
+prog "Files" /usr/share/icons/Vortex/48x48/apps/system-file-manager.svg /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- /usr/bin/pcmanfm
+prog "Web browser" /usr/share/icons/Vortex/48x48/apps/web-browser.svg /usr/local/bin/vortex-browser
+prog "Quick settings and notifications" /usr/share/icons/Vortex/48x48/apps/preferences-system-notifications.svg /usr/local/bin/vortex-shell quick

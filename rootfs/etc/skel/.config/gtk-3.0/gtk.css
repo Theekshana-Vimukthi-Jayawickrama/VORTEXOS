@@ -1,22 +1,22 @@
 /* Gives other GTK programs the Vortex colours. */
-@define-color theme_bg_color #101D30;
-@define-color theme_base_color #0A1320;
-@define-color theme_fg_color #F1F6FF;
-@define-color theme_selected_bg_color #2F6F6A;
-window, dialog, .background { background-color: #101D30; color: #F1F6FF; }
-menubar, toolbar, headerbar, .titlebar { background-image: none; background-color: #14233A; border-color: #1B2C44; }
-menu, .menu, .context-menu { background-color: #14233A; border: 1px solid #38556B; }
-menuitem:hover { background-color: #28435E; }
-.view, iconview, treeview.view, textview text { background-color: #0A1320; color: #E4EDF8; }
-.view:selected, iconview:selected, treeview.view:selected { background-color: #2F6F6A; color: #FFFFFF; }
-button { background-image: none; background-color: #1B2C44; border: 1px solid #38556B; border-radius: 8px;
-  color: #F1F6FF; box-shadow: none; text-shadow: none; }
-button:hover { background-color: #28435E; }
-entry { background-image: none; background-color: #0A1320; border: 1px solid #38556B; border-radius: 8px; color: #F1F6FF; }
-entry:focus { border-color: #69EBC6; box-shadow: none; }
+@define-color theme_bg_color #1A0D11;
+@define-color theme_base_color #0E0709;
+@define-color theme_fg_color #FFF3F4;
+@define-color theme_selected_bg_color #8E1D30;
+window, dialog, .background { background-color: #1A0D11; color: #FFF3F4; }
+menubar, toolbar, headerbar, .titlebar { background-image: none; background-color: #241116; border-color: #2E151C; }
+menu, .menu, .context-menu { background-color: #241116; border: 1px solid #6B2B36; }
+menuitem:hover { background-color: #5A1D29; }
+.view, iconview, treeview.view, textview text { background-color: #0E0709; color: #FBE9EB; }
+.view:selected, iconview:selected, treeview.view:selected { background-color: #8E1D30; color: #FFFFFF; }
+button { background-image: none; background-color: #2E151C; border: 1px solid #6B2B36; border-radius: 8px;
+  color: #FFF3F4; box-shadow: none; text-shadow: none; }
+button:hover { background-color: #5A1D29; }
+entry { background-image: none; background-color: #0E0709; border: 1px solid #6B2B36; border-radius: 8px; color: #FFF3F4; }
+entry:focus { border-color: #FF4055; box-shadow: none; }
 scrollbar, scrollbar trough { background-color: transparent; border: none; }
-scrollbar slider { background-color: #38556B; }
+scrollbar slider { background-color: #6B2B36; }
 
 /* Places list in "Open file" windows: the theme leaves it grey. */
-placessidebar, placessidebar list, .sidebar, .sidebar list { background-color: #0a121d; }
-placessidebar row:selected, .sidebar row:selected { background-color: #1c3a3c; }
+placessidebar, placessidebar list, .sidebar, .sidebar list { background-color: #10080A; }
+placessidebar row:selected, .sidebar row:selected { background-color: #3D131C; }

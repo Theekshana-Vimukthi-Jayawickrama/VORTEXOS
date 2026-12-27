@@ -24,14 +24,14 @@ except Exception:  # pragma: no cover - tkinter is in the ISO package list
     tkfont = None
 
 # Vortex Glass palette.
-BACKGROUND = "#080E19"
-SURFACE = "#172638"        # glass surface
-ELEVATED = "#203448"       # raised glass (hover / selected fill)
-BORDER = "#38556B"         # thin silver-blue border
-HIGHLIGHT = "#668499"      # soft top-edge highlight
-ACCENT = "#69EBC6"         # mint accent (active mode / focus)
-TEXT = "#F1F6FF"           # primary text
-TEXT_SECONDARY = "#A4B7CB"  # secondary text
+BACKGROUND = "#0A0507"
+SURFACE = "#221014"        # glass surface
+ELEVATED = "#34171F"       # raised glass (hover / selected fill)
+BORDER = "#6B2B36"         # thin silver-blue border
+HIGHLIGHT = "#9A5A66"      # soft top-edge highlight
+ACCENT = "#FF4055"         # mint accent (active mode / focus)
+TEXT = "#FFF3F4"           # primary text
+TEXT_SECONDARY = "#D2B4B9"  # secondary text
 
 THEME = {
     "background": BACKGROUND,
