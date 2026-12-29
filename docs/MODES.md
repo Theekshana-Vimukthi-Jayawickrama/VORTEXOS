@@ -1,5 +1,19 @@
 # Streaming and AI
 
+## What you can use in each mode
+
+Vortex blocks no app. Games come first, then the apps you use, then AI training.
+
+| | Gaming | Gaming + Streaming | AI training |
+|---|---|---|---|
+| VLC, music, video | yes; the game comes first, so video can lose frames | yes, but better on a second device | yes, stays smooth |
+| Browser, files, documents, chat | yes, a few tabs are best | yes, a few tabs are best | yes |
+| Video editing, 3D programs | not recommended | not recommended | not recommended; Vortex asks first |
+| A game | yes | yes | yes, training pauses until it ends |
+
+While AI trains, opening a video editor or 3D program from the Start menu asks whether to pause the training,
+open the program anyway or cancel. Programs opened in another way, such as from Files, are not asked about.
+
 Open **Streaming and AI** in the Start menu. Nothing here runs until you use it.
 
 ## Streaming and recording
@@ -35,6 +49,8 @@ best encoder it finds:
 - **Train a program** starts any Python program that uses PyTorch. Its output appears in
   the window and in `training.log`. Closing the window does not stop it.
 - The PC does not go to sleep while training.
+- **Your apps come before training:** it uses the processor time nothing else needs, so it is slower
+  while a video plays and as fast as before when it runs alone.
 - **Games come first:** starting a game pauses the training, ending it continues. A
   paused training keeps its memory on the graphics card, so with a big model stop it
   before you play.

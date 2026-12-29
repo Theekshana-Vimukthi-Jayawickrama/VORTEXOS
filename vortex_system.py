@@ -17,6 +17,8 @@ BACKGROUND = ["/usr/bin/choom", "-n", "900", "--", "/usr/bin/systemd-run", "--us
 GAME = ["/usr/local/bin/vortex-game", "--"]
 # Vortex's own windows and the launcher keep normal priority.
 FOREGROUND = ("/usr/local/", "/usr/bin/pkexec")
+# Heavy programs whose menu entry does not say so.
+HEAVY = re.compile(r"\b(handbrake|ghb|resolve|lightworks|blender|kdenlive|shotcut|openshot|pitivi)\b", re.IGNORECASE)
 
 
 def run(argv, timeout=8):
@@ -165,6 +167,12 @@ def command_for(commandline, categories="", terminal=False):
     if argv[0].startswith(FOREGROUND) or Path(argv[0]).name.startswith(("vortex", "steam")):
         return argv
     return BACKGROUND + argv
+
+
+def is_heavy(commandline, categories=""):
+    """True for video editors and 3D programs: they need what an AI training is using."""
+    kinds = set(categories.split(";"))
+    return bool("3DGraphics" in kinds or ("AudioVideoEditing" in kinds and "Audio" not in kinds) or HEAVY.search(commandline))
 
 
 def matches(query, *texts):

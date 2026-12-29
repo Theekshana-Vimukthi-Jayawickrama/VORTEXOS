@@ -3,7 +3,7 @@
 A light gaming system for PCs, based on Debian 13. Try it from a USB stick,
 then install it next to Windows or on its own disk. No Linux commands needed.
 
-**Status: 0.8 test release.** Installing, dual boot, updates, restore points,
+**Status: 0.8.1 test release.** Installing, dual boot, updates, restore points,
 the desktop and Gaming Mode work in virtual machines (UEFI and BIOS). It has
 **not yet been tested on real graphics cards**, and no game FPS has been
 measured. Use a spare PC or a spare disk, and back up first.

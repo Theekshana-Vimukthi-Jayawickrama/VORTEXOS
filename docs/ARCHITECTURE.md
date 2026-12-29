@@ -363,6 +363,9 @@ Both modes only start other programs; no Vortex process stays behind.
   `vortex-game.slice`, so recording is protected like the game. It never touches stream keys.
 - `vortex_ai.py` runs one training at a time as the user unit `vortex-ai-job.service` in
   `vortex-training.slice`, inside `systemd-inhibit` so the PC stays awake. `vortex_boost.py` freezes
-  that slice when a game starts and thaws it when the game ends, unless the user paused it.
+  that slice when a game starts and thaws it when the game ends, unless the user paused it. The slice has
+  `CPUWeight=idle`: with a normal weight, video players lost most frames (see MEASUREMENT.md, 0.8.1).
+- The Start menu asks before it opens a heavy program (`vortex_system.is_heavy`: menu category or name)
+  while a training runs.
 - PyTorch is not on the ISO. "Set up" installs it from pytorch.org into the user's own folder.
 - `vortex_boost.recording_env` turns MangoHud's recording on for one game when asked.

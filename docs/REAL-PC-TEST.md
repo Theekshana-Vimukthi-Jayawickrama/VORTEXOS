@@ -48,6 +48,7 @@ Follow [BENCHMARK.md](BENCHMARK.md). Until this is done, nobody can say which is
   graphics card or chip, not the processor. Check picture and sound of the video.
 - **Set up** AI training, press **Test this PC** there, and start a game while it runs:
   the training must pause and continue after the game.
+- Play a film in VLC and a video in Firefox during a game, and again during training. Note stutter.
 
 ## Results
 

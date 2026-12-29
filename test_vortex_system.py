@@ -57,6 +57,15 @@ class Logic(unittest.TestCase):
         with self.assertRaises(ValueError):
             system.command_for("%U")
 
+    def test_heavy_apps(self):
+        for command, kinds in (("kdenlive %F", "Qt;KDE;AudioVideo;AudioVideoEditing;"), ("blender %f", "Graphics;3DGraphics;"),
+                               ("/usr/bin/flatpak run --command=ghb fr.handbrake.ghb", "AudioVideo;Video;"),
+                               ("/opt/resolve/bin/resolve %u", "AudioVideo;")):
+            self.assertTrue(system.is_heavy(command, kinds), command)
+        for command, kinds in (("/usr/bin/vlc --started-from-file %U", "AudioVideo;Player;Recorder;"), ("mousepad %F", "Utility;"),
+                               ("audacity %F", "AudioVideo;Audio;AudioVideoEditing;"), ("firefox-esr %u", "Network;WebBrowser;")):
+            self.assertFalse(system.is_heavy(command, kinds), command)
+
     def test_password_helper_starts_once(self):
         with TemporaryDirectory() as tmp:
             started = []

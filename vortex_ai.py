@@ -7,8 +7,8 @@
   vortex-ai pause | resume | stop | log
 
 Training runs in its own group (vortex-training.slice): the PC does not go to
-sleep, other apps get less processor time, and starting a game pauses the
-training until the game ends. A paused training keeps its graphics memory.
+sleep, other apps come first when the processor is busy, and starting a game
+pauses the training until the game ends. A paused training keeps its graphics memory.
 Nothing runs in the background when no training is running.
 """
 import json

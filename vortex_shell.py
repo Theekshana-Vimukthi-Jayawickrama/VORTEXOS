@@ -321,12 +321,39 @@ class StartMenu(Window):
         if ask(self, title + " now?", "Save your work and close your games first."):
             spawn(["/usr/bin/systemctl", verb])
 
+    def beside_training(self, info):
+        """Before a heavy app: ask what to do with a running AI training. False: do not open it."""
+        import vortex_boost as boost
+        if not boost.training():
+            return True
+        self.busy = True
+        dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.WARNING,
+                                   text="AI training is running", secondary_text=(
+                                       f"{app_name(info)} needs the same graphics card, processor and memory. Both would be "
+                                       "slow, and the training can fail when memory runs out.\n\nA paused training "
+                                       "continues when you press Continue in Streaming and AI. It keeps its memory."))
+        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Open anyway", Gtk.ResponseType.NO,
+                           "Pause training and open", Gtk.ResponseType.YES)
+        dialog.set_default_response(Gtk.ResponseType.YES)
+        css(dialog, "vortex")
+        answer = dialog.run()
+        dialog.destroy()
+        self.busy = False
+        if answer == Gtk.ResponseType.YES:
+            import vortex_ai as ai
+            if not ai.pause() and boost.training():
+                message(self, "The training could not be paused", "Pause it in Streaming and AI, then try again.")
+                return False
+        return answer in (Gtk.ResponseType.YES, Gtk.ResponseType.NO)
+
     def open(self, info):
         try:
             argv = system.command_for(info.get_commandline() or "", info.get_categories() or "",
                                       info.get_boolean("Terminal"))
         except ValueError as error:
             message(self, "Could not open", str(error))
+            return
+        if system.is_heavy(info.get_commandline() or "", info.get_categories() or "") and not self.beside_training(info):
             return
         if "gparted" in " ".join(argv) or "pkexec" in " ".join(argv):
             # approve() waits for the program, so it needs a thread that outlives this window.

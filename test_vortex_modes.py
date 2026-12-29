@@ -80,6 +80,10 @@ class Training(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ai.train_command(ai.python(folder), home=folder)
 
+    def test_other_apps_come_before_training(self):
+        text = (Path(__file__).parent / "rootfs/usr/lib/systemd/user/vortex-training.slice").read_text()
+        self.assertIn("\nCPUWeight=idle\n", text)
+
     def test_setup_refuses_a_full_disk_and_cleans_up_after_failure(self):
         with TemporaryDirectory() as folder:
             with patch.object(ai.shutil, "disk_usage", return_value=SimpleNamespace(free=2**20)), self.assertRaises(ValueError):

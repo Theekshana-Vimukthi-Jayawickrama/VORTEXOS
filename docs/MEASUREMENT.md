@@ -426,3 +426,38 @@ start menus were changed on the ISO; the packed system is the one that was teste
 
 Not tested again for 0.8: installing on an empty disk, Streaming and AI (their code did not change). Not tested
 at all: real PCs, graphics cards and real blur.
+
+## 0.8.1 (29 Dec 2026)
+
+**Everyday apps in each mode.** A 720p film with 30 frames per second in VLC for 10 seconds, then in Firefox for
+12 seconds. Installed system in a virtual machine without a graphics card, so the processor also draws the picture
+and the game, and trains; a real graphics card takes much of that work away. This PC was also running another
+program, so the settings for training were measured four to six times in changing order; the range is given.
+
+| While this runs | VLC: frames lost of about 300 | Firefox: seconds played of 12 |
+|---|---|---|
+| Nothing else, 3 cores | 17 to 22 | 11.8 to 12 |
+| AI training, 0.8 (weight 150), 4 runs | 185 to 225 | 5.1 to 6.9 |
+| AI training, weight 20, 4 runs | 15 to 61 | 12 |
+| AI training, 0.8.1 (idle), 6 runs | 4 to 48 | 12 |
+| A game (Neverball), 4 cores, once | 47 | 12, but more than half of the frames dropped |
+| A game, 3 cores, once | 192 | 6.4 |
+| A game and an OBS recording, 4 cores, once | 182 | 4.4 |
+
+- The last of the six runs used 0.8.1's files after a restart: 26 frames lost.
+- Left out: one run at weight 150 in which PyTorch was still loading, and runs in which a forgotten OBS recording
+  was still active or two tests overlapped.
+- Training without video is as fast as before: 713 to 861 steps per 100 seconds, against 746 to 894. While both
+  videos play it is about half as fast: 234 to 299 against 468 to 495.
+- Sound lost at most one buffer in every run.
+- During a game, video loses frames on purpose: the game gets the processor first. Not tested: a real
+  graphics card, streaming to a website, and training on a graphics card.
+
+**The question before heavy programs**, tried with a stand-in for a video editor: Cancel, Open anyway and Pause
+training and open do what they say; VLC opens without a question; a game still pauses and continues the training.
+
+**Release check.** `Vortex-0.8.1-amd64.iso`, 2,020,474,880 bytes, SHA-256
+`74e886c7f39723a91734474e9e993a67561a72b0aa264cbe80cee9af5e24376a`. It is 0.8's system with the changed files,
+packed again: of 163,471 paths, only the 19 intended ones differ. All 292 checksums on it match. In virtual
+machines it starts with BIOS, UEFI and Secure Boot, and installs next to a stand-in for Windows with Secure Boot
+on (12 minutes; no failed services after the first start, Windows files and boot loader unchanged).

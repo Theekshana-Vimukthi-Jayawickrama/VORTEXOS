@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1 (29 Dec 2026)
+
+- Video and the browser stay smooth while AI trains. Before, VLC lost about two thirds of its frames when
+  training used only the processor. Training is slower while a video plays, and as fast as before alone.
+- Opening a video editor or 3D program from the Start menu during training asks first: pause the training,
+  open anyway, or cancel.
+- [docs/MODES.md](docs/MODES.md) says which apps fit each mode.
+
 ## 0.8 (28 Dec 2026)
 
 **A new look for gaming: red glass**
