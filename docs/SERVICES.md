@@ -198,6 +198,7 @@ the live polkit rule. Turned back on: `fstrim.timer`, `dpkg-db-backup.timer`,
 | `vortex-small` | initramfs hook: leaves out network and server drivers that a start from disk never uses (60 to 42 MB) |
 | `60-flatpak`, `60-flatpak-system-only`, `flatpak-env.sh` | the two fixed Flatpak folders, without starting Flatpak at every login |
 | `vortex-training.slice` | AI Mode's programs; only gets processor time that nothing else wants, frozen while a game runs |
-| `vortex-modes.desktop` | Start menu entry for streaming and AI |
+| `vortex-tidy.service`, `vortex-tidy` | runs once, 15 seconds after an app, a game or a Vortex window closed; stops leftover helpers (portals, gvfs, dconf, sound, password window) if no other program is open |
+| `vortex-modes.desktop` | Start menu entry for Modes |
 
 The image build also removes one `xrdb` file that started the C compiler at each login.

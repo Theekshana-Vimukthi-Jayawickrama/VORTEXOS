@@ -7,4 +7,4 @@ case "$app" in
     *) set -- /usr/bin/firefox-esr "$@" ;;
 esac
 [ -x "$1" ] || { shift; set -- /usr/bin/firefox-esr "$@"; }
-exec /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -- "$@"
+exec /usr/bin/choom -n 900 -- /usr/bin/systemd-run --user --quiet --collect --scope --slice=vortex-background.slice -p OnSuccess=vortex-tidy.service -- "$@"

@@ -118,7 +118,7 @@ The ISO is both the live system and the installer (Calamares). It copies
   the desktop does not start. Personal files are never part of one.
 - `vortex_admin.py` is the only program that changes the system. It runs
   through polkit (`org.vortex.admin.policy`), knows a fixed list of actions and
-  installs only what `software.json` names. Updates and driver changes make a
+  installs only what `software.json` names or what passes the checks under General use. Updates and driver changes make a
   restore point first.
 - `49-vortex-live.rules` lets the live user start the installer; it checks for
   a live boot and is deleted during installation.
@@ -358,6 +358,18 @@ The launcher opens the local games.html in Firefox on demand. It includes Englis
 | IceWM 3.7.4-1+0vortex1 | Debian's version wakes the processor 62 times a second ([patch](../tools/icewm/idle-wakeups.patch)) | built from Debian's signed source; a later Debian security update has a higher version and replaces it |
 | umu-launcher 1.4.4 | Proton without Steam; not in Debian 13 | fixed version and SHA-256 in `build.sh` |
 | Google Chrome | only if the user installs it; not on the ISO | Google's key is on the ISO and signs only Google's source |
+
+## General use (0.9)
+
+- **Search.** `vortex_apps.py` asks `apt-cache` for Debian and Flathub's web search for Flathub, and shows only
+  programs with windows (tags, toolkit, section). It runs as the user and changes nothing.
+- **Installing.** `vortex_admin.py app-install debian:NAME` or `flathub:ID`, after the user's password. It checks the
+  name again as root, simulates the installation and refuses if anything installed would be removed or a login
+  screen, window manager or session would come along. Added Debian apps are noted in `/var/lib/vortex/apps.json`;
+  only those can be removed again.
+- **Cleaning up.** Every app starts in a scope with `OnSuccess=vortex-tidy.service`, so nothing waits in the
+  background. `vortex-tidy` compares the user's programs with a fixed list of helpers and desktop parts; one
+  unknown name and it does nothing. All helpers are started again by D-Bus or a socket.
 
 ## Streaming and AI (0.7)
 

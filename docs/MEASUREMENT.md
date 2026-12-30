@@ -498,3 +498,39 @@ checked on 30 Dec 2026 in virtual machines:
   no service failed, and the Windows files and boot loader are unchanged.
 - After five windows were opened and closed there, only gvfsd stayed.
 - Not tested: a real PC, a real graphics card, a real Windows installation.
+
+## 0.9 (30 Dec 2026)
+
+Installed 0.8.2 with the new files, virtual machine with 3 cores and 3 GB, no graphics card. PSS of all the user's
+programs (the graphics server is not included):
+
+| Step | Memory | Still running besides the desktop |
+|---|---|---|
+| VLC and the text editor open | 164 MB | both, and 11 helpers |
+| VLC closed, editor open, after 18 s | 103 MB | the editor and its helpers: untouched |
+| Both closed, after 3 s | 72 MB | 11 helpers. Up to 0.8.2 it stayed like this |
+| After 18 s | **17 MB** | nothing |
+| A game (Neverball) open, Gaming Mode on | 174 MB | |
+| Game closed, after 24 s | **17 MB** | nothing |
+
+One run each; the exact figure depends on the apps. With only a few helpers the saving is smaller.
+
+- Sound started again by itself after the clean-up. A running background job prevented the clean-up.
+- Search in Debian's list: 0.9 to 1.2 s, without the network. Flathub: about 2 s, 50 KB. Flathub's complete offline
+  list would have needed 115 MB and 25 s, so Vortex does not use it.
+- Lists of available packages: 211 MB before, 148 MB without source code.
+- Installed through the window with the password, opened from the Start menu and removed: Mines (Debian). Installed
+  with the same helper and opened: OpenTTD (Flathub). Refused as intended: sddm, fluxbox, xfce4, lxqt, openbox,
+  mariadb-server.
+- Not every app was tried. An app that is listed can still have faults of its own.
+
+**ISO 0.9** (2,020,474,880 bytes, SHA-256 `406603aec238d118b18a84101494e8d0467fef1b587b720c26d63c4c5ce7be57`), checked
+on 30 Dec 2026 in virtual machines:
+
+- All 292 checksums inside are right. Compared with 0.8.2, 4 intended files are new and 20 differ.
+- It starts to the desktop with BIOS, UEFI and UEFI with Secure Boot.
+- Installed next to a stand-in Windows partition in 6 min 10 s. The installed system starts with Secure Boot, no
+  service failed, and the Windows files and boot loader are unchanged.
+- There, the first search asked for the password, downloaded Debian's list (148 MB on the disk) and found the app.
+  After all windows were closed, the user's programs used 17 MB.
+- Not tested: a real PC, a real graphics card, a real Windows installation, Bluetooth devices, phones over USB.

@@ -13,7 +13,8 @@ DEFAULTS = {"effects": "auto", "overlay": False, "wallpaper": "", "display": {},
             "screen_off_minutes": 10, "keyboard": "", "pinned": []}
 WALLPAPER = "/usr/share/vortex/wallpaper.png"
 BACKGROUND = ["/usr/bin/choom", "-n", "900", "--", "/usr/bin/systemd-run", "--user", "--quiet",
-              "--collect", "--scope", "--slice=vortex-background.slice", "--"]
+              "--collect", "--scope", "--slice=vortex-background.slice", "-p", "OnSuccess=vortex-tidy.service", "--"]
+TIDY = ["/usr/bin/systemctl", "--user", "--no-block", "start", "vortex-tidy.service"]
 GAME = ["/usr/local/bin/vortex-game", "--"]
 # Vortex's own windows and the launcher keep normal priority.
 FOREGROUND = ("/usr/local/", "/usr/bin/pkexec")

@@ -51,8 +51,7 @@ class Mode(unittest.TestCase):
         calls = []
         with TemporaryDirectory() as tmp:
             boost.end(lambda a, timeout=5: calls.append(a) or (0, ""), None, Path(tmp) / "none")
-        self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0][-1], "CPUWeight=50")
+        self.assertEqual([c[-1] for c in calls], ["CPUWeight=50", "vortex-tidy.service"])
 
     def test_weights_match_slice(self):
         text = (ROOT / "rootfs/usr/lib/systemd/user/vortex-background.slice").read_text()

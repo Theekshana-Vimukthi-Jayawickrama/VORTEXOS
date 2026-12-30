@@ -1,0 +1,20 @@
+#!/bin/sh
+# Stop the helpers that apps started and left behind. They start again by themselves
+# when something needs them. If any program is open that is not on the list below,
+# nothing is touched. Files, windows and settings are never affected.
+helpers='gvfsd|gvfsd-fuse|gvfsd-trash|gvfsd-metadata|gvfs-udisks2-vo|dconf-service|at-spi.*|xdg-.*|pipewire|pipewire-pulse|wireplumber|gamemoded|fusermount3?'
+desktop='systemd|[(]sd-pam[)]|dbus-daemon|icewm.*|vortex-session|vortex-shell|picom|dunst|nm-applet|blueman-.*|obexd|lxpolkit'
+
+ours=$(ps -u "$(id -u)" -o cgroup:512= -o comm= | grep -v "/vortex-tidy[.]service ") || exit 0
+if echo "$ours" | sed 's/^[^ ]*  *//' | grep -qvxE "$helpers|$desktop"; then
+    exit 0                                          # something is still open
+fi
+set -- xdg-desktop-portal.service xdg-desktop-portal-gtk.service xdg-document-portal.service \
+    xdg-permission-store.service gvfs-metadata.service gvfs-udisks2-volume-monitor.service gvfs-daemon.service \
+    dconf.service at-spi-dbus-bus.service gamemoded.service
+# A connected Bluetooth headset would be cut off without the sound system.
+[ -n "$(ls -d /sys/class/bluetooth/hci*:* 2>/dev/null)" ] || set -- "$@" wireplumber.service pipewire-pulse.service pipewire.service
+systemctl --user stop "$@" 2>/dev/null
+# The password window helper uses 38 MB. Keep it while a window or a password question is open.
+pgrep -x "vortex-shell|pkexec" >/dev/null || pkill -x -u "$(id -u)" lxpolkit
+exit 0

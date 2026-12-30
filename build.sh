@@ -9,7 +9,7 @@
 set -eu
 src=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 cd "$src"
-version=0.8.2
+version=0.9
 check=false
 configure_only=false
 backports=false
@@ -48,7 +48,7 @@ fi
 # (the desktop still logs in). Saves a login + shell and is safer.
 live="boot=live components live-config.nocomponents=sudo live-config.nottyautologin live-config.hostname=vortex live-config.user-fullname=Vortex live-config.user-default-groups=audio,video,plugdev,netdev,render,input,gamemode zswap.enabled=0"
 lb config --distribution trixie --architectures amd64 --binary-images iso-hybrid \
-    --archive-areas "main contrib non-free non-free-firmware" --apt-recommends false --apt-indices false \
+    --archive-areas "main contrib non-free non-free-firmware" --apt-recommends false --apt-indices false --apt-source-archives false \
     --debootstrap-options "--variant=minbase" \
     --debian-installer none --security true --updates true --backports "$backports" \
     --bootappend-live "$live quiet" \

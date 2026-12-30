@@ -1,20 +1,42 @@
-# Streaming and AI
+# Modes
+
+Open **Modes** in the Start menu. There is nothing to switch: general use is always on, Gaming Mode comes and goes
+with a game, and streaming and AI training run only when you start them.
+
+## General use
+
+For everything that is not a game: browser, office, pictures, music, video, chat, programming.
+
+- **Any app.** Open **Software**, type a name or what you want to do ("video editor") and press Enter.
+
+  | Source | What it is |
+  |---|---|
+  | The short list | apps we picked, such as Chrome, LibreOffice, Discord and Spotify |
+  | Debian | thousands of programs checked by Debian. Searching works without the internet |
+  | Flathub | more and newer apps. Searching sends your words to flathub.org, so it only happens when you press the button |
+
+- Windows programs: open the `.exe` or `.msi`, or use **Games > Add a game**. Not every one works.
+- **No waste.** Vortex starts nothing in advance. Apps bring helpers with them, for file access, sound and passwords,
+  that normally stay until you log out. Vortex ends them 15 seconds after your last app closes. It never closes an
+  app, and touches nothing while any program is open or a Bluetooth device is connected.
+- **What it cannot do:** make a heavy app light. A browser with many tabs still needs its memory. The first app from
+  Flathub also downloads a shared base of several hundred MB; a Debian app is usually smaller.
+- Not in the search: programs without windows, servers, and other desktops or login screens, because they would
+  replace parts of Vortex.
 
 ## What you can use in each mode
 
 Vortex blocks no app. Games come first, then the apps you use, then AI training.
 
-| | Gaming | Gaming + Streaming | AI training |
-|---|---|---|---|
-| VLC, music, video | yes; the game comes first, so video can lose frames | yes, but better on a second device | yes, stays smooth |
-| Browser, files, documents, chat | yes, a few tabs are best | yes, a few tabs are best | yes |
-| Video editing, 3D programs | not recommended | not recommended | not recommended; Vortex asks first |
-| A game | yes | yes | yes, training pauses until it ends |
+| | General use | Gaming | Gaming + Streaming | AI training |
+|---|---|---|---|---|
+| VLC, music, video | yes | yes; the game comes first, so video can lose frames | yes, but better on a second device | yes, stays smooth |
+| Browser, files, documents, chat | yes | yes, a few tabs are best | yes, a few tabs are best | yes |
+| Video editing, 3D programs | yes, if the PC is strong enough | not recommended | not recommended | not recommended; Vortex asks first |
+| A game | yes, Gaming Mode turns on | yes | yes | yes, training pauses until it ends |
 
 While AI trains, opening a video editor or 3D program from the Start menu asks whether to pause the training,
 open the program anyway or cancel. Programs opened in another way, such as from Files, are not asked about.
-
-Open **Streaming and AI** in the Start menu. Nothing here runs until you use it.
 
 ## Streaming and recording
 

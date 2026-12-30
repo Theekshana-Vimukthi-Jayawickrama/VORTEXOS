@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.8.2"
+VERSION = "0.9"
 APPS = {
     "Neverball": ["/usr/games/neverball"],
     "Neverputt": ["/usr/games/neverputt"],
@@ -29,6 +29,7 @@ NM_APPLET = "/usr/bin/nm-applet"
 WPCTL = "/usr/bin/wpctl"
 GAME_SLICE = "vortex-game.slice"
 BACKGROUND_SLICE = "vortex-background.slice"
+TIDY_AFTER = ("-p", "OnSuccess=vortex-tidy.service")      # stops helpers nobody needs any more
 # Must match CPUWeight= in rootfs/usr/lib/systemd/user/vortex-background.slice.
 BACKGROUND_CPU_WEIGHT = 50
 GAMING_CPU_WEIGHT = 10
@@ -131,9 +132,9 @@ def wrap(name, args, user_manager=True, env=None):
         return cmd + ["--"] + list(args)
     scope = [SYSTEMD_RUN, "--user", "--quiet", "--collect", "--scope"]
     if name in ("OBS Studio", "GOG · Minigalaxy", "Steam", "Epic via Heroic"):
-        return scope + [f"--slice={GAME_SLICE}", "--"] + list(args)
+        return scope + [f"--slice={GAME_SLICE}", *TIDY_AFTER, "--"] + list(args)
     return ([CHOOM, "-n", str(BACKGROUND_OOM_SCORE), "--"] + scope
-            + [f"--slice={BACKGROUND_SLICE}", "--"] + list(args))
+            + [f"--slice={BACKGROUND_SLICE}", *TIDY_AFTER, "--"] + list(args))
 
 
 def user_manager_available():

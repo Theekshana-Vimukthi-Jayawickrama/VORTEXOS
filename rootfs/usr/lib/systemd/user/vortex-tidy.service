@@ -1,0 +1,9 @@
+# General use: started when an app, a game or a Vortex window closes. Waits a moment,
+# because the next app is often opened right away, then stops helpers nobody uses.
+[Unit]
+Description=Vortex clean-up after the last app
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 15
+ExecStart=/usr/local/lib/vortex/vortex-tidy

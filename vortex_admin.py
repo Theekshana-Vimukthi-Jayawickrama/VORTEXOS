@@ -1,9 +1,11 @@
 #!/usr/bin/python3 -I
 """Vortex system changes that need administrator rights. Run through pkexec.
 
-Only the actions listed in ACTIONS exist. Software can only be named by its
-id in the read-only catalogue, so a caller can never pass a package name,
-path, option or shell text. Progress lines go to stdout.
+Only the actions listed in ACTIONS exist. "install" and "remove" take an id from
+the read-only catalogue. "app-install" takes "debian:NAME" or "flathub:ID": the
+name must look like one, a Debian one must be a program with windows in Debian's
+signed list, and nothing installed may be removed or replaced for it. No path,
+option or shell text gets through. Progress lines go to stdout.
 """
 import json
 import os
@@ -14,6 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, "/usr/local/lib/vortex")
+import vortex_apps as apps  # noqa: E402
 import vortex_recovery as recovery  # noqa: E402
 
 CATALOG = Path("/usr/share/vortex/software.json")
@@ -22,7 +25,7 @@ APT = ["/usr/bin/apt-get", "-o", "Acquire::Retries=3", "-o", "DPkg::Lock::Timeou
        "-o", "Dpkg::Options::=--force-confold"]
 ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8", "HOME": "/root",
        "DEBIAN_FRONTEND": "noninteractive", "APT_LISTCHANGES_FRONTEND": "none"}
-ACTIONS = {"install": 1, "remove": 1, "refresh": 0, "update": 0, "snapshot": 0,
+ACTIONS = {"install": 1, "remove": 1, "app-install": 1, "app-remove": 1, "refresh": 0, "update": 0, "snapshot": 0,
            "snapshots": 0, "snapshot-delete": 1, "restore": 1}
 
 
@@ -102,8 +105,56 @@ def update_grub():
                        stderr=subprocess.DEVNULL)
 
 
-def flatpak_ready():
-    execute(["/usr/bin/flatpak", "remote-add", "--system", "--if-not-exists", "flathub", FLATHUB])
+def flatpak_ready(run=execute):
+    run(["/usr/bin/flatpak", "remote-add", "--system", "--if-not-exists", "flathub", FLATHUB])
+
+
+def simulate(name):
+    """What apt would do: (packages to install, packages to remove)."""
+    done = subprocess.run(APT + ["-s", "install", "--no-install-recommends", name], env=ENV, capture_output=True, text=True)
+    if done.returncode:
+        raise AdminError("Debian cannot install this app here. Nothing was changed.")
+    return re.findall(r"^Inst (\S+)", done.stdout, re.M), re.findall(r"^Remv (\S+)", done.stdout, re.M)
+
+
+def note(name, present, path=apps.ADDED):
+    """Remember which Debian apps the user added: only those can be removed again."""
+    names = [n for n in apps.added(path) if n != name] + ([name] if present else [])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = path.with_suffix(".new")
+    new.write_text(json.dumps(names), encoding="utf-8")
+    new.chmod(0o644)
+    new.replace(path)
+
+
+def any_app(install, argument, run, ask=apps.cache, plan=simulate, path=apps.ADDED):
+    source, _, name = str(argument).partition(":")
+    if source == "flathub" and apps.FLATHUB_NAME.fullmatch(name):
+        if install:
+            flatpak_ready(run)
+            run(["/usr/bin/flatpak", "install", "--system", "--noninteractive", "-y", "flathub", name])
+        else:
+            run(["/usr/bin/flatpak", "uninstall", "--system", "--noninteractive", "-y", name])
+            run(["/usr/bin/flatpak", "uninstall", "--system", "--noninteractive", "-y", "--unused"])
+    elif source == "debian" and apps.DEBIAN_NAME.fullmatch(name) and install:
+        run(APT + ["update"])
+        record = apps.records(ask(["show", "--no-all-versions", "--", name])).get(name)
+        if not record or not apps.is_app(record):
+            raise AdminError("This is not an app from Debian's list.")
+        new, gone = plan(name)
+        names = {n.split(":")[0] for n in new}
+        parts = apps.records(ask(["show", "--no-all-versions", "--", *sorted(names)])).values() if names else ()
+        if gone or apps.LOGIN_SCREENS & names or any(apps.replaces(p) for p in parts):
+            raise AdminError("This app would replace a part of Vortex OS. Nothing was changed.")
+        run(APT + ["-y", "--no-remove", "install", "--no-install-recommends", name])
+        run(APT + ["clean"])
+        if new:                          # something that was already here is not the user's to remove
+            note(name, True, path)
+    elif source == "debian" and name in apps.added(path):
+        run(APT + ["-y", "remove", name])
+        note(name, False, path)
+    else:
+        raise AdminError("Unknown software.")
 
 
 def act(action, argument=None, run=execute, items=None, live=None):
@@ -140,6 +191,8 @@ def act(action, argument=None, run=execute, items=None, live=None):
             run(APT + ["-y", "remove", *item["targets"][:1]])
             if item.get("source"):
                 SOURCES[item["source"]].unlink(missing_ok=True)
+    elif action in ("app-install", "app-remove"):
+        any_app(action == "app-install", argument, run)
     elif action == "refresh":
         run(APT + ["-qq", "update"])
         done = subprocess.run(APT + ["-s", "dist-upgrade"], env=ENV, capture_output=True, text=True)

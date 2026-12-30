@@ -185,6 +185,7 @@ def end(run=_run, popen=subprocess.Popen, path=None):
         path.unlink()
     except OSError:
         pass
+    run([SYSTEMCTL, "--user", "--no-block", "start", "vortex-tidy.service"])
     return state
 
 

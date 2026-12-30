@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9 (30 Dec 2026)
+
+**New: General use** ([docs/MODES.md](docs/MODES.md))
+- **Any app:** Software now searches all of Debian's programs with windows and, when you ask, Flathub. Install and
+  remove with one button. The Start menu passes a search on when an app is not on the PC yet.
+- **Nothing left behind:** 15 seconds after the last app or game closes, the helpers it started end too. In our test
+  that brought memory use of the desktop's programs from 72 MB back to 17 MB. They start again when needed.
+- Update checks no longer download lists of source code: 148 instead of 211 MB on the disk.
+- "Streaming and AI" is now called **Modes** and shows all four: general use, gaming, streaming, AI training.
+
 ## 0.8.2 (29 Dec 2026)
 
 **Lighter, same features**

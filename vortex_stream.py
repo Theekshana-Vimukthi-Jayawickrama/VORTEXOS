@@ -137,7 +137,8 @@ def prepare(home=None, p=None):
 
 def command(record=False):
     """OBS in the protected game slice, so frames are not dropped when the processor is busy."""
-    return ["/usr/bin/systemd-run", "--user", "--quiet", "--collect", "--scope", "--slice=vortex-game.slice", "--",
+    return ["/usr/bin/systemd-run", "--user", "--quiet", "--collect", "--scope", "--slice=vortex-game.slice",
+            "-p", "OnSuccess=vortex-tidy.service", "--",
             "/usr/bin/obs", "--profile", NAME, "--collection", NAME, *(["--startrecording"] if record else [])]
 
 

@@ -44,10 +44,12 @@ Follow [BENCHMARK.md](BENCHMARK.md). Until this is done, nobody can say which is
 
 ## Part 4: Streaming and AI
 
-- **Record** a game for five minutes in Streaming and AI. The text there must name your
+- **Record** a game for five minutes in Modes. The text there must name your
   graphics card or chip, not the processor. Check picture and sound of the video.
 - **Set up** AI training, press **Test this PC** there, and start a game while it runs:
   the training must pause and continue after the game.
+- Install an app you use through Software, once from Debian and once from Flathub. Open it, close it, and note
+  if sound, USB sticks or a Bluetooth headset behave oddly a minute later.
 - Play a film in VLC and a video in Firefox during a game, and again during training. Note stutter.
 
 ## Results

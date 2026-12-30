@@ -19,6 +19,7 @@ import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+import vortex_apps as apps  # noqa: E402
 import vortex_system as system  # noqa: E402
 
 LIB = "/usr/local/lib/vortex"
@@ -351,7 +352,7 @@ class StartMenu(Window):
                                    text="AI training is running", secondary_text=(
                                        f"{app_name(info)} needs the same graphics card, processor and memory. Both would be "
                                        "slow, and the training can fail when memory runs out.\n\nA paused training "
-                                       "continues when you press Continue in Streaming and AI. It keeps its memory."))
+                                       "continues when you press Continue in Modes. It keeps its memory."))
         dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Open anyway", Gtk.ResponseType.NO,
                            "Pause training and open", Gtk.ResponseType.YES)
         dialog.set_default_response(Gtk.ResponseType.YES)
@@ -362,7 +363,7 @@ class StartMenu(Window):
         if answer == Gtk.ResponseType.YES:
             import vortex_ai as ai
             if not ai.pause() and boost.training():
-                message(self, "The training could not be paused", "Pause it in Streaming and AI, then try again.")
+                message(self, "The training could not be paused", "Pause it in Modes, then try again.")
                 return False
         return answer in (Gtk.ResponseType.YES, Gtk.ResponseType.NO)
 
@@ -436,7 +437,10 @@ class StartMenu(Window):
         for info in found:
             self.body.add(self.line(info))
         if not found:
-            self.body.add(label("Nothing found. Open Software to install more.", "dim"))
+            self.body.add(label("Not on this PC yet.", "dim"))
+            more = button(f"Look for “{query[:30]}” in Software", lambda: (shell("software", query), self.close()))
+            more.set_halign(Gtk.Align.START)
+            self.body.add(more)
         self.body.show_all()
 
 
@@ -1035,15 +1039,18 @@ class AdminWindow(Window):
 
 
 class Software(AdminWindow):
-    def __init__(self, app):
+    """A short list of good choices, and a search through everything Debian and Flathub offer."""
+
+    def __init__(self, app, words=""):
         super().__init__(app, "Software", 860, 620)
         root = box(True, 12, margin=20)
         head = box(False, 10)
         head.pack_start(label("Software", "title"), True, True, 0)
         log = self.progress_area()
         head.add(self.spinner)
-        self.search = Gtk.SearchEntry(placeholder_text="Search")
-        self.search.connect("search-changed", lambda *_: self.fill())
+        self.search = Gtk.SearchEntry(placeholder_text="Search all apps", width_chars=26)
+        self.search.connect("search-changed", lambda *_: self.typed())
+        self.search.connect("activate", lambda *_: self.find("debian"))
         head.add(self.search)
         root.add(head)
         if live():
@@ -1054,38 +1061,130 @@ class Software(AdminWindow):
         self.add(root)
         with open("/usr/share/vortex/software.json", encoding="utf-8") as handle:
             self.items = json.load(handle)["software"]
+        self.words, self.found, self.looking = "", {}, ""        # source -> apps, or the error to show
+        self.have = self.installed()
         self.fill()
+        if words:
+            self.go(words)
+        self.search.grab_focus()
+
+    def go(self, words=""):
+        """Opened from the Start menu's search."""
+        self.search.set_text(words)
+        self.typed()
+        if apps.have_list():
+            self.find("debian")
 
     def installed(self):
+        """{package or app id: name to show}"""
         apt = system.run(["/usr/bin/dpkg-query", "-W", "-f", "${db:Status-Abbrev}${Package}\n",
-                          *[i["targets"][0] for i in self.items if i["kind"] == "apt"]])[1]
-        flat = system.run(["/usr/bin/flatpak", "list", "--app", "--columns=application"])[1]
-        return {line[3:] for line in apt.splitlines() if line.startswith("ii ")} | set(flat.split())
+                          *[i["targets"][0] for i in self.items if i["kind"] == "apt"], *apps.added()])[1]
+        flat = system.run(["/usr/bin/flatpak", "list", "--app", "--columns=application,name"])[1]
+        have = {line[3:]: apps.title(line[3:]) for line in apt.splitlines() if line.startswith("ii ")}
+        for line in flat.splitlines():
+            name, _, words = line.partition("\t")
+            if apps.FLATHUB_NAME.fullmatch(name):
+                have[name] = words or name
+        return have
+
+    def typed(self):
+        words = self.search.get_text().strip()
+        if words != self.words:          # GTK reports a change a moment later, maybe after the search began
+            self.words, self.found, self.looking = words, {}, ""
+            self.fill()
+
+    def find(self, source):
+        words = self.search.get_text().strip()
+        if len(words) < 2 or self.looking:
+            return
+        if source == "debian" and not apps.have_list():
+            if not live() and ask(self, "Get the list of apps?", "Vortex downloads Debian's list once. After that, searching "
+                                  "works without the internet."):
+                self.admin(["refresh"], lambda _r: self.find(source) if apps.have_list() else None)
+            return
+        self.looking = source
+        self.fill()
+
+        def show(result):
+            if self.looking != source or self.search.get_text().strip() != words:
+                return                           # the user went on typing
+            self.looking = ""
+            self.found[source] = "Flathub cannot be reached. Check the internet connection." if (
+                isinstance(result, Exception)) else result
+            self.fill()
+        in_background(lambda: (apps.debian if source == "debian" else apps.flathub)(words), show)
+
+    def card(self, icon, name, summary, present, action):
+        card = box(False, 14, "card")
+        card.add(app_icon(Gio.ThemedIcon.new(icon), 44))
+        words = box(True, 2)
+        words.add(label(name, "head"))
+        words.add(label(summary, "dim", wrap=True))
+        card.pack_start(words, True, True, 0)
+        do = button("Remove" if present else "Install", action, *([] if present else ["suggested"]))
+        do.set_valign(Gtk.Align.CENTER)
+        do.set_sensitive(not live())
+        card.add(do)
+        self.body.add(card)
 
     def fill(self):
         for old in self.body.get_children():
             old.destroy()
-        have, group = self.installed(), None
+        query, group = self.search.get_text().strip(), None
+        known = {t for i in self.items for t in i["targets"]}
         for item in self.items:
-            if not system.matches(self.search.get_text(), item["name"], item["summary"], item["group"]):
+            if not system.matches(query, item["name"], item["summary"], item["group"]):
                 continue
             if item["group"] != group:
                 group = item["group"]
                 self.body.add(label(group, "head"))
-            card = box(False, 14, "card")
-            card.add(app_icon(Gio.ThemedIcon.new(item["icon"]), 44))
-            words = box(True, 2)
-            words.add(label(item["name"], "head"))
-            words.add(label(item["summary"], "dim", wrap=True))
-            card.pack_start(words, True, True, 0)
-            present = item["targets"][0] in have
-            action = button("Remove" if present else "Install",
-                            lambda i=item, p=present: self.change(i, p), *([] if present else ["suggested"]))
-            action.set_valign(Gtk.Align.CENTER)
-            action.set_sensitive(not live())
-            card.add(action)
-            self.body.add(card)
+            present = item["targets"][0] in self.have
+            self.card(item["icon"], item["name"], item["summary"], present, lambda i=item, p=present: self.change(i, p))
+        mine = [n for n in [*apps.added(), *(n for n in self.have if apps.FLATHUB_NAME.fullmatch(n))]
+                if n in self.have and n not in known and system.matches(query, n, self.have[n])]
+        if mine:
+            self.body.add(label("Added by you", "head"))
+        for name in mine:
+            app = {"id": ("debian:" if name in apps.added() else "flathub:") + name, "name": self.have[name]}
+            self.card(self.icon(name), app["name"], "Installed on this PC", True, lambda a=app: self.change_app(a, True))
+        if len(query) > 1:
+            self.more(known | set(mine))
         self.body.show_all()
+
+    def icon(self, name):
+        return name if Gtk.IconTheme.get_default().has_icon(name) else "application-x-executable"
+
+    def more(self, shown):
+        """The search through everything: first what can still be searched, then what was found."""
+        sources = (("debian", "All apps from Debian"), ("flathub", "All apps from Flathub"))
+        for source, title in sorted(sources, key=lambda s: s[0] in self.found):
+            result = self.found.get(source)
+            if result is None:
+                row = box(False, 12)
+                row.add(button("Search Debian" if source == "debian" else "Search Flathub",
+                               lambda s=source: self.find(s), *(["suggested"] if source == "debian" else [])))
+                row.add(label("Searching…" if self.looking == source else (
+                    "Thousands of apps, checked by Debian. Or press Enter." if source == "debian" else
+                    "More and newer apps. Sends these words to flathub.org."), "dim"))
+                self.body.add(row)
+                continue
+            if isinstance(result, list):
+                left = [app for app in result if app["id"].partition(":")[2] not in shown]
+                if result and not left:
+                    continue                     # everything found is already on the list above
+                result = left or "Nothing found."
+            self.body.add(label(title, "head"))
+            if isinstance(result, str):
+                self.body.add(label(result, "dim"))
+                continue
+            for app in result:
+                name = app["id"].partition(":")[2]
+                self.card(self.icon(name), app["name"], app["summary"], name in self.have,
+                          lambda a=app, p=name in self.have: self.change_app(a, p))
+
+    def changed(self, _result=None):
+        self.have = self.installed()
+        self.fill()
 
     def change(self, item, present):
         text = "Your files stay on this PC." if present else (
@@ -1093,7 +1192,21 @@ class Software(AdminWindow):
             + (" It comes from Flathub." if item["kind"] == "flatpak" else f" It comes from {item.get('from', 'Debian')}.")
             + (" " + item["terms"] if item.get("terms") else ""))
         if ask(self, f"{'Remove' if present else 'Install'} {item['name']}?", text):
-            self.admin(["remove" if present else "install", item["id"]], lambda _r: self.fill())
+            self.admin(["remove" if present else "install", item["id"]], self.changed)
+
+    def change_app(self, app, present):
+        source, _, name = app["id"].partition(":")
+        if present and source == "debian" and name not in apps.added():
+            message(self, f"{app['name']} belongs to Vortex OS", "It came with the system or with another app, so it stays.")
+            return
+        text = "Your files stay on this PC." if present else (
+            "This downloads the app and what it needs. "
+            + ("It comes from Debian." if source == "debian" else
+               "It comes from Flathub" + (", from the app's own maker." if app.get("verified") else
+                                          ". Flathub has not confirmed that its maker published it."))
+            + ("" if app.get("free", True) else " It is not open source and has its maker's own terms."))
+        if ask(self, f"{'Remove' if present else 'Install'} {app['name']}?", text):
+            self.admin(["app-remove" if present else "app-install", app["id"]], self.changed)
 
 
 class Updates(AdminWindow):
@@ -1379,7 +1492,10 @@ def main(argv):
         window.present_with_time(Gdk.CURRENT_TIME)
         return 0
     app.connect("command-line", started)
-    return app.run([argv[0], *argv[2:{"settings": 3, "games": 4}.get(name, 2)]])
+    code = app.run([argv[0], *argv[2:{"settings": 3, "games": 4, "software": 3}.get(name, 2)]])
+    if name != "start":
+        spawn(system.TIDY)               # helpers this window needed, such as the password window
+    return code
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""The Modes window: Gaming, Streaming and AI. Opened by "vortex-shell modes [ai]".
+"""The Modes window: General use, Gaming, Streaming and AI. Opened by "vortex-shell modes [ai]".
 
 It only shows and starts things. Gaming Mode lives in vortex_boost.py,
 Streaming Mode in vortex_stream.py and AI Mode in vortex_ai.py.
@@ -27,11 +27,14 @@ def duration(seconds):
 
 class Modes(shell.Window):
     def __init__(self, app, page=""):
-        super().__init__(app, "Streaming and AI", 860, 620)
+        super().__init__(app, "Modes", 860, 640)
         self.busy_with, self.shown = None, None
         root = box(True, 14, margin=26)
-        root.add(label("Streaming and AI", "title"))
-        self.gaming = self.card(root, "Gaming", "")
+        root.add(label("Modes", "title"))
+        self.general = self.card(root, "General use", "", True)
+        self.general[1].add(button("Find any app", lambda: shell.shell("software"), "suggested"))
+        self.general[1].add(button("See what is running", lambda: shell.shell("tasks")))
+        self.gaming = self.card(root, "Gaming", "", True)
         self.gaming[1].add(button("Measure a game's speed", self.measure))
         self.streaming = self.card(root, "Streaming and recording", "Checking this PC…")
         self.streaming[1].add(button("Open OBS", lambda: self.obs(False), "suggested"))
@@ -43,7 +46,7 @@ class Modes(shell.Window):
         self.log_area = scroller(self.log, 100)
         self.log_area.set_no_show_all(True)
         root.pack_start(self.log_area, True, True, 0)
-        self.add(root)
+        self.add(scroller(root))                # small screens and long training output
         in_background(stream.plan, self.streaming_ready)
         self.cards = ai.devices()              # cannot change while the window is open
         self.refresh()
@@ -54,11 +57,20 @@ class Modes(shell.Window):
     def go(self, _page=""):
         self.refresh()
 
-    def card(self, root, title, text):
-        """(text label, row for buttons)"""
-        card, words = box(True, 8, "card"), label(text, "dim", wrap=True)
-        words.set_max_width_chars(96)
-        row = box(False, 8)
+    def card(self, root, title, text, beside=False):
+        """(text label, row for buttons); beside: the buttons stand next to the text, which saves height"""
+        words, row = label(text, "dim", wrap=True), box(False, 8)
+        words.set_max_width_chars(60 if beside else 96)
+        if beside:
+            card, left = box(False, 14, "card"), box(True, 4)
+            left.add(label(title, "head"))
+            left.add(words)
+            row.set_valign(Gtk.Align.CENTER)
+            card.pack_start(left, True, True, 0)
+            card.add(row)
+            root.add(card)
+            return words, row
+        card = box(True, 8, "card")
         card.add(label(title, "head"))
         card.add(words)
         card.add(row)
@@ -111,6 +123,9 @@ class Modes(shell.Window):
             if isinstance(result, Exception) or not self.get_visible():
                 return
             playing, ready, now, text, advice, build, gpu = result
+            set_text(self.general[0], (
+                "Your apps stay open, but the game comes first until it ends." if playing else
+                "On now. Use any app. After you close your last app, Vortex also stops the helpers it left behind."))
             set_text(self.gaming[0], (
                 "On now. It ends by itself with the game." if playing else
                 "Turns on by itself when a game starts, and off when it ends. Nothing to do here."))
