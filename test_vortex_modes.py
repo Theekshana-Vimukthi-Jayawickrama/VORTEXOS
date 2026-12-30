@@ -103,6 +103,16 @@ class Training(unittest.TestCase):
         self.assertEqual(ai.state(fake("frozen"))["paused"], True)
         self.assertEqual(ai.state(lambda *a: (0, "ActiveState=inactive"))["active"], False)
 
+    def test_no_program_is_started_without_a_training(self):
+        def never(*_):
+            raise AssertionError("started a program")
+        with TemporaryDirectory() as folder, patch.object(ai.os, "getuid", return_value=1000, create=True):
+            manager = Path(folder) / "user.slice/user-1000.slice/user@1000.service"
+            manager.mkdir(parents=True)
+            self.assertFalse(ai.glance(never, folder)["active"])
+            (manager / "vortex.slice" / ai.SLICE / ai.UNIT).mkdir(parents=True)
+            self.assertTrue(ai.glance(lambda *_: (0, "ActiveState=active\nFreezerState=running"), folder)["active"])
+
     def test_log_shows_only_the_last_state_of_progress_bars(self):
         with TemporaryDirectory() as folder:
             ai.log_file(folder).write_bytes(b"one\n10%\r50%\r100%\n\x1b[32mdone\x1b[0m\n")

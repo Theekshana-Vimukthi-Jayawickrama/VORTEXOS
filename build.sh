@@ -9,7 +9,7 @@
 set -eu
 src=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 cd "$src"
-version=0.8.1
+version=0.8.2
 check=false
 configure_only=false
 backports=false

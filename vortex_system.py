@@ -258,7 +258,7 @@ class Sampler:
     def __init__(self, proc="/proc"):
         self.proc, self.last, self.total = Path(proc), {}, 0
         self.busy = self.cpu = 0
-        self.ticks = 0
+        self.kernel, self.count = set(), 0   # numbers of kernel threads, skipped for a minute
 
     def _cpu(self):
         fields = [int(v) for v in (self.proc / "stat").read_text().split("\n", 1)[0].split()[1:9]]
@@ -277,18 +277,27 @@ class Sampler:
         span = max(1, total - self.total)
         self.cpu = round(100 * (busy - self.busy) / span) if self.total else 0
         rows, seen = [], {}
-        for entry in self.proc.glob("[0-9]*"):
+        self.count += 1
+        if self.count % 30 == 0:             # numbers are used again some day
+            self.kernel.clear()
+        for entry in os.listdir(self.proc):
+            if not entry.isdigit() or entry in self.kernel:
+                continue
             try:
-                stat = (entry / "stat").read_text(errors="replace")
-                uid = entry.stat().st_uid
+                with open(f"{self.proc}/{entry}/stat", errors="replace") as file:
+                    stat = file.read()
+                uid = os.stat(f"{self.proc}/{entry}").st_uid
             except OSError:
                 continue
             name = stat[stat.index("(") + 1:stat.rindex(")")]
             fields = stat[stat.rindex(")") + 2:].split()
+            if int(fields[6]) & 0x200000:   # PF_KTHREAD: never has memory of its own
+                self.kernel.add(entry)
+                continue
             pages = int(fields[21])
             if pages == 0:
-                continue                    # kernel thread
-            pid, used = int(entry.name), int(fields[11]) + int(fields[12])
+                continue
+            pid, used = int(entry), int(fields[11]) + int(fields[12])
             start = fields[19]
             seen[(pid, start)] = used
             before = self.last.get((pid, start), used)

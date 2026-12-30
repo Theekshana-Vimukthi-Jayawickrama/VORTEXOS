@@ -122,6 +122,12 @@ def label(text, *classes, wrap=False, x=0.0):
     return css(item, *classes)
 
 
+def set_text(item, text):
+    """Only when it changed: every set_text() makes GTK lay out and draw the window again."""
+    if item.get_text() != text:
+        item.set_text(text)
+
+
 def app_icon(icon, size):
     """An app's icon. One that is not ours gets a glass tile behind it, so that all have one shape."""
     image = Gtk.Image.new_from_gicon(icon, Gtk.IconSize.DND)
@@ -220,9 +226,19 @@ def live():
     return "boot=live" in Path("/proc/cmdline").read_text().split()
 
 
-class Window(Gtk.ApplicationWindow):
+class Window(Gtk.Window):
+    """Keeps the program running while it is open.
+
+    Not a Gtk.ApplicationWindow: Gtk.Application starts the desktop portal and, through it, the sound
+    system at every start. That is about 45 MB which stays after the window closes, for things Vortex's
+    windows do not use.
+    """
     def __init__(self, app, title, width, height, popup=False):
-        super().__init__(application=app, title=title)
+        super().__init__(title=title)
+        self.app = app
+        app.hold()
+        app.window = self
+        self.connect("destroy", self._gone)
         screen = self.get_screen()
         if glass():
             self.set_visual(screen.get_rgba_visual())
@@ -248,6 +264,10 @@ class Window(Gtk.ApplicationWindow):
             self.set_position(Gtk.WindowPosition.CENTER)
         self.size = (width, height)
         self.is_popup = popup
+
+    def _gone(self, *_):
+        self.app.window = None
+        self.app.release()
 
     def _left(self):
         if not self.is_active() and not getattr(self, "busy", False):
@@ -357,8 +377,8 @@ class StartMenu(Window):
             return
         if "gparted" in " ".join(argv) or "pkexec" in " ".join(argv):
             # approve() waits for the program, so it needs a thread that outlives this window.
-            self.get_application().hold()
-            in_background(lambda: system.approve(argv), lambda _r: Gtk.Application.get_default().release())
+            self.app.hold()
+            in_background(lambda: system.approve(argv), lambda _r, app=self.app: app.release())
         else:
             spawn(argv)
         self.close()
@@ -899,6 +919,8 @@ class Tasks(Window):
         for index, (title, form) in enumerate((("Name", None), ("Processor %", "{:.1f}"), ("Memory (MiB)", "{:.0f}"))):
             cell = Gtk.CellRendererText(xalign=0 if index == 0 else 1)
             column = Gtk.TreeViewColumn(title, cell, sensitive=4)
+            column.set_sizing(Gtk.TreeViewColumnSizing.FIXED)      # no new layout at every refresh
+            column.set_fixed_width((200, 130, 140)[index])
             column.set_expand(index == 0)
             column.set_sort_column_id(index)
             if form:
@@ -907,6 +929,7 @@ class Tasks(Window):
             else:
                 column.add_attribute(cell, "text", 0)
             view.append_column(column)
+        view.set_fixed_height_mode(True)
         self.store.set_sort_column_id(2, Gtk.SortType.DESCENDING)
         self.view = view
         root.pack_start(scroller(view), True, True, 0)
@@ -928,14 +951,15 @@ class Tasks(Window):
                 if new:
                     rows[new["pid"]] = new
             else:
-                self.store.set(row.iter, [1, 2], [new["cpu"], new["mib"]])
+                if abs(new["cpu"] - row[1]) >= 0.05 or abs(new["mib"] - row[2]) >= 0.5:      # as shown
+                    self.store.set(row.iter, [1, 2], [new["cpu"], new["mib"]])
                 self.rows[new["pid"]] = new
         for pid, new in rows.items():
             self.store.append([new["name"], new["cpu"], new["mib"], pid, system.may_end(new, os.getuid())])
             self.rows[pid] = new
         total, used = self.sampler.memory()
-        self.cpu.set_text(f"{self.sampler.cpu}%")
-        self.ram.set_text(f"{used:,} of {total:,} MiB")
+        set_text(self.cpu, f"{self.sampler.cpu}%")
+        set_text(self.ram, f"{used:,} of {total:,} MiB")
         return True
 
     def end(self):
@@ -1337,15 +1361,17 @@ def main(argv):
     if os.geteuid() == 0:
         print("Open this as a normal user.", file=sys.stderr)
         return 1
-    app = Gtk.Application(application_id="org.vortex.Shell." + name, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+    app = Gio.Application(application_id="org.vortex.Shell." + name, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+
+    app.window = None
 
     def started(_app, line):          # also called when it is started again while it is open
         words = line.get_arguments()[1:]
-        existing = app.get_windows()
+        existing = app.window
         if existing:                  # second click: popups close, windows come forward
-            existing[0].close() if name in ("start", "quick") else existing[0].present_with_time(Gdk.CURRENT_TIME)
-            if words and hasattr(existing[0], "go"):
-                existing[0].go(*words)
+            existing.close() if name in ("start", "quick") else existing.present_with_time(Gdk.CURRENT_TIME)
+            if words and hasattr(existing, "go"):
+                existing.go(*words)
             return 0
         install_css()
         window = WINDOWS[name](app, *words)

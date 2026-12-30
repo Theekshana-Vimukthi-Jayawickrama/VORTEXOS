@@ -130,11 +130,16 @@ class Logic(unittest.TestCase):
                 (proc / "77").mkdir(exist_ok=True)
                 tail = ["S"] + ["0"] * 10 + [str(used), "0"] + ["0"] * 6 + ["500", "0", "25600"]
                 (proc / "77/stat").write_text("77 (my (odd) app) " + " ".join(tail))
+                (proc / "78").mkdir(exist_ok=True)
+                tail[6] = str(0x200000)
+                (proc / "78/stat").write_text("78 (kworker/0:1) " + " ".join(tail))
             sampler = system.Sampler(proc)
             write(100, 100, 10)
             sampler.sample()
             write(150, 150, 60)
-            row = sampler.sample()[0]
+            rows = sampler.sample()
+            self.assertEqual((len(rows), sampler.kernel), (1, {"78"}))
+            row = rows[0]
             self.assertEqual((row["name"], round(row["cpu"]), round(row["mib"])), ("my (odd) app", 50, 100))
             self.assertEqual((sampler.cpu, sampler.memory()), (50, (4000, 1000)))
             self.assertTrue(system.same_process(row, proc))

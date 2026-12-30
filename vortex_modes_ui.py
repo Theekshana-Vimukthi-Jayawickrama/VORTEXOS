@@ -17,7 +17,7 @@ import vortex_ai as ai  # noqa: E402
 import vortex_boost as boost  # noqa: E402
 import vortex_shell as shell  # noqa: E402
 import vortex_stream as stream  # noqa: E402
-from vortex_shell import ask, box, button, in_background, label, message, scroller  # noqa: E402
+from vortex_shell import ask, box, button, in_background, label, message, scroller, set_text  # noqa: E402
 
 
 def duration(seconds):
@@ -45,8 +45,10 @@ class Modes(shell.Window):
         root.pack_start(self.log_area, True, True, 0)
         self.add(root)
         in_background(stream.plan, self.streaming_ready)
+        self.cards = ai.devices()              # cannot change while the window is open
         self.refresh()
-        self.timer = GLib.timeout_add_seconds(2, self.refresh)     # only while this window is open
+        self.ticks = 0
+        self.timer = GLib.timeout_add_seconds(2, self.tick)        # only while this window is open
         self.connect("destroy", lambda *_: GLib.source_remove(self.timer))
 
     def go(self, _page=""):
@@ -92,18 +94,26 @@ class Modes(shell.Window):
         in_background(lambda: stream.open_obs(record), done)
 
     # --- AI ---
+    def tick(self):
+        """Every 2 seconds while you use this window, every 10 behind another one."""
+        self.ticks += 1
+        if self.is_active() or self.ticks % 5 == 0:
+            self.refresh()
+        return True
+
     def refresh(self):
         def look():
-            return (boost.state_file().exists(), ai.installed(), ai.state(), ai.last_lines(), ai.advice(ai.devices()),
-                    ai.build_for(ai.devices()), ai.gpu_now())
+            now = ai.glance()
+            return (boost.state_file().exists(), ai.installed(), now, ai.last_lines(), ai.advice(self.cards),
+                    ai.build_for(self.cards), ai.gpu_now() if now["active"] else "")
 
         def show(result):
             if isinstance(result, Exception) or not self.get_visible():
                 return
             playing, ready, now, text, advice, build, gpu = result
-            self.gaming[0].set_text(
+            set_text(self.gaming[0], (
                 "On now. It ends by itself with the game." if playing else
-                "Turns on by itself when a game starts, and off when it ends. Nothing to do here.")
+                "Turns on by itself when a game starts, and off when it ends. Nothing to do here."))
             if self.busy_with:
                 return
             if now["active"]:
@@ -118,14 +128,13 @@ class Modes(shell.Window):
                 words = (advice + " " if advice else "") + (
                     f"Train your own models with PyTorch, using the {name}. One download of about "
                     f"{load / 1000:.1f} GB from pytorch.org; it needs about {disk / 1000:.0f} GB on the disk.")
-            self.ai[0].set_text(words)
+            set_text(self.ai[0], words)
             state = (bool(ready), now["active"], now["paused"])
             if state != self.shown:
                 self.shown = state
                 self.buttons(*state)
             self.write(text if ready or now["active"] else "")
         in_background(look, show)
-        return True
 
     def buttons(self, ready, active, paused):
         row = self.ai[1]

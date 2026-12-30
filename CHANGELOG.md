@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.2 (29 Dec 2026)
+
+**Lighter, same features**
+- Opening any Vortex window, even just the Start menu, no longer starts the sandbox portal and the sound system.
+  They took 47 MB and stayed until logout; now 3 MB stay. Sound still starts by itself when something needs it.
+- The Start menu needs about half the processor time to open.
+- Streaming and AI uses about a quarter, and Task Manager about a third, of the processor time while open.
+
 ## 0.8.1 (29 Dec 2026)
 
 - Video and the browser stay smooth while AI trains. Before, VLC lost about two thirds of its frames when

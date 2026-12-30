@@ -83,6 +83,10 @@ so it can be tested alone.
 | Start menu and apps | GTK 3 windows | none |
 | Look | `default.theme`, title buttons `closeA.xpm`, `closeI.xpm`, `maximizeA.xpm`, `maximizeI.xpm`, `minimizeA.xpm`, `minimizeI.xpm`, `restoreA.xpm`, `restoreI.xpm`, title bar `titleAS.xpm`, `titleAT.xpm`, `titleAB.xpm`, `titleIS.xpm`, `titleIT.xpm`, `titleIB.xpm`, `taskbarbg.xpm`, `theme`, `wallpaper.png`, `vortex.svg`, `settings.ini`, `gtk.css`, login screen `50-vortex.conf`; original artwork from `tools/make-artwork.py` and `tools/make-icons.py` | wallpaper pixmap only |
 
+**Windows without helpers (0.8.2).** `vortex_shell.Window` is a plain `Gtk.Window` in a `Gio.Application`. Do not
+use `Gtk.Application`: it starts the desktop portal and with it PipeWire, about 45 MB that stay until logout.
+Windows that refresh change only what differs (`set_text`), and ask less often while they are in the background.
+
 **Red glass (0.8).** Colours, gradients and icons are fixed files: nothing moves by itself and no program
 stays in memory for the look. PCs without a graphics driver get the same colours without blur. Red marks
 what you can press or have chosen; warnings are amber and good news is green, so red never means both.

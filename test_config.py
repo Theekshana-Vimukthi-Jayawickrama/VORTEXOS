@@ -31,7 +31,7 @@ class LineEndings(unittest.TestCase):
         except (OSError, subprocess.CalledProcessError):
             self.skipTest("git not available")
         for name in files:
-            if name.endswith(".png"):
+            if name.endswith((".png", ".jpg")):
                 continue        # binary
             data = (ROOT / name).read_bytes()
             self.assertNotIn(b"\r", data, name)
@@ -245,6 +245,12 @@ class Build(unittest.TestCase):
         self.assertGreater(len(found), 8)
         for name in found:
             self.assertTrue((FS / name.lstrip("/")).is_file(), name)
+
+    def test_windows_do_not_start_the_portal(self):
+        """Gtk.Application would leave 45 MB of helpers behind after every first window."""
+        for path in ROOT.glob("vortex*.py"):
+            code = path.read_text(encoding="utf-8")
+            self.assertNotRegex(code, r"Gtk\.Application\(|\(Gtk\.ApplicationWindow\)|Gtk\.ApplicationWindow\(", path.name)
 
     def test_red_look_stays_readable(self):
         import vortex_ui as ui

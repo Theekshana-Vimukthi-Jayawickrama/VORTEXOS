@@ -174,6 +174,15 @@ def state(run=boost._run):
             "seconds": int(time.monotonic() - started) if active and started else 0}
 
 
+def glance(run=boost._run, root="/sys/fs/cgroup"):
+    """state() for a window that asks often: starts no program while there is no training."""
+    uid = os.getuid()
+    manager = Path(root) / f"user.slice/user-{uid}.slice/user@{uid}.service"
+    if manager.is_dir() and not (manager / "vortex.slice" / SLICE / UNIT).exists():
+        return {"active": False, "paused": False, "seconds": 0}
+    return state(run)
+
+
 def pause(run=boost._run):
     """Freeze the training. Returns True if it is paused now because of this call."""
     now = state(run)

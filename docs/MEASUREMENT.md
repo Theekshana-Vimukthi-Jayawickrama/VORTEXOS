@@ -461,3 +461,40 @@ training and open do what they say; VLC opens without a question; a game still p
 packed again: of 163,471 paths, only the 19 intended ones differ. All 292 checksums on it match. In virtual
 machines it starts with BIOS, UEFI and Secure Boot, and installs next to a stand-in for Windows with Secure Boot
 on (12 minutes; no failed services after the first start, Windows files and boot loader unchanged).
+
+## 0.8.2 (29 Dec 2026)
+
+**Where memory went after login.** Installed 0.8.1 in a virtual machine (3 cores, 3 GB). At rest 19 processes run
+and nothing of Vortex stays open. But the first Vortex window started seven more programs that never ended: GTK's
+application class asks for the desktop portal, whose camera part starts PipeWire and WirePlumber. Vortex's windows
+now use GLib's plain application class instead.
+
+Old and new files on the same system, in turn. PSS of all the user's programs, before and one second after:
+
+| Start menu opened and closed, 3 runs each | 0.8.1 | 0.8.2 |
+|---|---|---|
+| Stays in memory | 47, 47, 47 MB | 3, 3, 3 MB |
+| Programs left running | 7 | 1 (gvfsd) |
+| Processor time, whole PC, first 5 seconds | 1.57, 1.80, 1.16 s | 0.59, 0.55, 0.99 s |
+
+| Window open and untouched, 2 runs each | 0.8.1 | 0.8.2 |
+|---|---|---|
+| Streaming and AI, share of one core | 1.7, 1.3 % | 0.4, 0.5 % |
+| Task Manager, share of one core | 3.3, 1.8 % | 1.1, 0.7 % |
+
+- After a restart, all eleven windows were opened one after another: only gvfsd stayed. Quick settings also
+  starts the sound system and notifications, because it shows them.
+- The saving ends when an app that needs these services runs, such as a browser, a game with sound or an app from
+  Flatpak: they start as before. Memory right after login is unchanged, because nothing was open then.
+- Checked again: second click, Escape, reuse of an open window, training display, the question before heavy
+  programs and the password window.
+
+**ISO 0.8.2** (2,020,474,880 bytes, SHA-256 `b3ea68efcb6e028d9e81cc2723a3f184b176a7359c410255f98bcbaff9a77781`),
+checked on 30 Dec 2026 in virtual machines:
+
+- All 292 checksums inside are right. Compared with 0.8.1, only the 11 intended files differ.
+- It starts to the desktop with BIOS, UEFI and UEFI with Secure Boot.
+- Installed next to a stand-in Windows partition in 5 min 49 s. The installed system starts with Secure Boot,
+  no service failed, and the Windows files and boot loader are unchanged.
+- After five windows were opened and closed there, only gvfsd stayed.
+- Not tested: a real PC, a real graphics card, a real Windows installation.
