@@ -1,0 +1,3 @@
+#!/bin/sh
+# Vortex Island live-activity pill (GTK 4).
+exec env PYTHONPATH=/usr/local/lib/vortex /usr/bin/python3 -m vortex_island "$@"

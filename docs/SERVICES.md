@@ -91,7 +91,9 @@ What does start at login, from `/etc/X11/icewm/startup`:
 
 1. `xsetroot` sets the background colour and exits;
 2. `vortex-session` applies the user's settings and exits. It starts picom on
-   PCs with a real GPU, `lxpolkit` on installed systems (the password window),
+   PCs with a real GPU (glx config) and a lightweight xrender picom on
+   software rendering so liquid-glass alpha stays transparent in VMs,
+   `lxpolkit` on installed systems (the password window),
    and Welcome in the live session or on the first login.
 
 `icewm-session` itself runs with `--nobg --notray`, so no wallpaper process.
@@ -202,3 +204,11 @@ the live polkit rule. Turned back on: `fstrim.timer`, `dpkg-db-backup.timer`,
 | `vortex-modes.desktop` | Start menu entry for Modes |
 
 The image build also removes one `xrdb` file that started the C compiler at each login.
+
+## Vortex Files + Island image files (local integration)
+
+| File | Role |
+|---|---|
+| `vortex-files`, `vortex-island` | launchers for the GTK 4 apps in `/usr/local/lib/vortex/vortex_files` and `vortex_island` |
+| `vortex-files.desktop`, `vortex-island.desktop`, `vortex-storage.desktop` | Start menu entries; Files is the default for folders, PCManFM stays installed as classic fallback |
+| `startup` (updated) | also starts Vortex Island at login; Settings can stop/toggle it |

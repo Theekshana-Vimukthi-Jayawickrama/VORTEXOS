@@ -77,7 +77,7 @@ so it can be tested alone.
 
 | Part | How it works | Memory when not in use |
 |---|---|---|
-| Glass (transparency, blur, rounded corners, animations) | picom with `picom.conf`; `vortex-effects` starts it only if OpenGL runs on a real GPU and the profile is Low or better; Settings can force on or off | none if off |
+| Glass (transparency, blur, rounded corners, animations) | picom: `picom.conf` (glx, dual-kawase) on a real GPU, `picom-software.conf` (xrender, kernel blur behind Island/dock only) on software rendering/VMs so liquid-glass alpha edges stay antialiased; Settings off or Gaming Mode stops it | none if off |
 | During games | Gaming Mode stops picom; fullscreen windows bypass it even before that | none |
 | Notifications | dunst (`dunstrc`), started by D-Bus at the first notification | none until then |
 | Start menu and apps | GTK 3 windows | none |

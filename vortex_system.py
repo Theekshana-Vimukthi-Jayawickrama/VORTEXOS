@@ -109,17 +109,28 @@ def approve(argv, on_line=None, tries=60, popen=subprocess.Popen, sleep=time.sle
 
 
 # --- desktop effects --------------------------------------------------------
-def effects_wanted(setting, profile, renderer):
-    """Glass effects need a real GPU. Weak PCs keep the plain desktop.
+def effects_mode(setting, profile, renderer):
+    """Which compositor config to run: "gpu", "software" or "off".
 
-    Software rendering never gets them, even if asked: it is slow, and in
-    tests windows then stayed one update behind.
+    Real GPU: picom glx + dual_kawase blur. Software rendering (VM, live
+    session, no GPU driver yet): picom xrender with a small kernel blur,
+    so liquid-glass alpha edges stay antialiased and transparent instead
+    of falling back to a 1-bit window shape with a black fringe. Only an
+    explicit "off" (or Gaming Mode) removes the compositor.
     """
+    if setting == "off":
+        return "off"
     software = not renderer or any(n in renderer.lower() for n in
                                    ("llvmpipe", "softpipe", "swrast", "software"))
-    if software and os.environ.get("VORTEX_TEST_EFFECTS") != "1":
-        return False
-    return setting == "on" or (setting == "auto" and profile in ("Low", "Mid", "High", "Laptop"))
+    if software:
+        return "software"
+    if setting == "on" or profile in ("Low", "Mid", "High", "Laptop"):
+        return "gpu"
+    return "off"
+
+
+def effects_wanted(setting, profile, renderer):
+    return effects_mode(setting, profile, renderer) != "off"
 
 
 def controllers(path="/proc/bus/input/devices"):

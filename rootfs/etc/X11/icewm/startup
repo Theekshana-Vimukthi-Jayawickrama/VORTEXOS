@@ -3,3 +3,5 @@
 # keyboard and effects, then exits; it leaves no process of its own.
 /usr/bin/xsetroot -solid '#0A0507'
 /usr/local/bin/vortex-session &
+# Vortex Island live-activity pill (Settings can stop/toggle it).
+/usr/local/bin/vortex-island &

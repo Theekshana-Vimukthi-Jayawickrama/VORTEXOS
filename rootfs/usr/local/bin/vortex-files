@@ -1,0 +1,3 @@
+#!/bin/sh
+# Vortex Files (GTK 4). PCManFM remains installed as classic fallback.
+exec env PYTHONPATH=/usr/local/lib/vortex /usr/bin/python3 -m vortex_files "$@"

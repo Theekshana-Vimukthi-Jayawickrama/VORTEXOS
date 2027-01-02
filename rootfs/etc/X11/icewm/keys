@@ -4,7 +4,7 @@ key "Ctrl+Esc"               /usr/local/bin/vortex-shell start
 key "Super+a"                /usr/local/bin/vortex-shell quick
 key "Super+n"                /usr/local/bin/vortex-shell quick
 key "Super+i"                /usr/local/bin/vortex-shell settings
-key "Super+e"                /usr/bin/pcmanfm
+key "Super+e"                /usr/local/bin/vortex-files
 key "Super+g"                /usr/local/bin/vortex-shell games
 key "Super+l"                /usr/bin/dm-tool lock
 key "Ctrl+Shift+Esc"         /usr/local/bin/vortex-shell tasks

@@ -19,6 +19,7 @@ import vortex_system as system  # noqa: E402
 LIB = Path("/usr/local/lib/vortex")
 GL = Path("/usr/lib/x86_64-linux-gnu")
 PICOM = ["/usr/bin/picom", "--config", "/etc/xdg/vortex/picom.conf"]
+PICOM_SOFTWARE = ["/usr/bin/picom", "--config", "/etc/xdg/vortex/picom-software.conf"]
 
 
 def spawn(argv):
@@ -80,8 +81,11 @@ def effects(action):
         running = []
     if action == "stop" or running or vortex_boost.state_file().exists():
         return
-    if system.effects_wanted(system.load_settings()["effects"], profile_name(), renderer()):
+    mode = system.effects_mode(system.load_settings()["effects"], profile_name(), renderer())
+    if mode == "gpu":
         spawn(PICOM)
+    elif mode == "software":
+        spawn(PICOM_SOFTWARE)
 
 
 def apply_display(settings):
