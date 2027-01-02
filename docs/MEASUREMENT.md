@@ -575,3 +575,6 @@ Virtual machine with 3 cores and 3 GB, no graphics card. One run each unless sta
   files on the Windows partition and its boot file are bit for bit the same as before. No service failed at the first start.
 - With all windows closed the installed system used 209 MB and no swap, and no Vortex program was running. The screen
   reader's services were off and the daily check was scheduled.
+- Encrypted installation on a BIOS machine with an empty disk (7 min 15 s on a busy PC): the passphrase is asked once, the
+  desktop appears, no service failed, and nothing had to be corrected by hand.
+- The live system also starts to its desktop in VirtualBox 7.2 on Windows (UEFI, 2 cores, 3 GB).
