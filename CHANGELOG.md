@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10 (2 Jan 2027)
+
+**New: safer and for more people**
+- **Update reminder:** once a day Vortex checks whether security fixes wait for your PC and shows a message. It installs
+  nothing by itself, stays quiet during games and can be turned off in Settings → Updates and recovery.
+- **Backup:** copies your own files to a USB drive and brings them back. Changed and deleted files stay on the drive.
+- **Encryption:** tick **Encrypt system** while installing, and the disk opens only with your passphrase. Works with
+  Secure Boot and restore points. [Read this first](docs/INSTALL.md#encryption)
+- **Accessibility:** bigger text (up to 200%), high contrast, and a screen reader that Windows key + Alt + S turns on, also
+  on the USB stick before installing.
+- None of these use memory while they are off or finished.
+
 ## 0.9 (30 Dec 2026)
 
 **New: General use** ([docs/MODES.md](docs/MODES.md))

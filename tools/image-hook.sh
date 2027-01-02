@@ -66,6 +66,14 @@ systemctl mask apt-daily.timer apt-daily-upgrade.timer man-db.timer \
 # sound (socket activation), not at login. filter-chain is unused.
 systemctl --global disable pipewire.service pipewire-pulse.service filter-chain.service
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service
+# Looks once a day for security fixes; stops at once on the live system and during games.
+systemctl --global enable vortex-updates.timer
+# The screen reader brings helpers that Debian would start for every window. Vortex starts
+# them only together with the reader (vortex-screen-reader.service).
+systemctl --global mask at-spi-dbus-bus.service
+systemctl --global disable speech-dispatcher.socket
+systemctl disable speech-dispatcherd.service 2>/dev/null || true
+rm -f /etc/X11/Xsession.d/90qt-a11y /etc/environment.d/90qt-a11y.conf
 systemctl --global disable mpris-proxy.service blueman-applet.service 2>/dev/null || true
 
 # A faster start (docs/SERVICES.md, 0.7). Every login ran xrdb, which starts the C

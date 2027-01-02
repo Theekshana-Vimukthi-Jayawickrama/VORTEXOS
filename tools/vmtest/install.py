@@ -1,6 +1,6 @@
 """Drive the real graphical installer with the mouse and keyboard.
 
-  python3 install.py NAME bios|uefi|secure erase|alongside DISK.qcow2 [--final ISO] [--push REPO]
+  python3 install.py NAME bios|uefi|secure erase|alongside DISK.qcow2 [--final ISO] [--push REPO] [--encrypt PASSPHRASE]
 
 With --final it starts the ISO's own boot menu entry via its kernel files and
 uses nothing but the ISO. Leaves the installed disk ready to boot, with a
@@ -20,6 +20,7 @@ def pause(seconds):
 
 name, firmware, mode, disk = sys.argv[1:5]
 options = dict(zip(sys.argv[5::2], sys.argv[6::2]))
+ENCRYPT = {"bios": (316, 462)}            # the "Encrypt system" box; BIOS has one more row below it
 out = "/work/out"
 if "--final" in options:
     iso, out = options["--final"], f"/work/results/{name}"
@@ -57,6 +58,14 @@ else:
     rows = {"bios": 187, "uefi": 187, "secure": 187}   # first choice on an empty disk
     vm.click(313, 285 if options.get("--used") else rows[firmware])
 pause(1.5)
+if "--encrypt" in options:
+    vm.click(*ENCRYPT.get(firmware, (316, 499)))
+    pause(1)
+    vm.key("tab")
+    vm.type(options["--encrypt"])
+    vm.key("tab")
+    vm.type(options["--encrypt"])
+    pause(1)
 vm.shot("i2-partitions")
 vm.click(969, 694)
 pause(1.5)
@@ -85,10 +94,15 @@ while time.time() - start < 1500:
 print("installer finished after", round(time.time() - start), "s:", text, flush=True)
 time.sleep(2)
 vm.shot("i5-done")
+if "--encrypt" in options:
+    # The installer leaves the disk open, so the file system below is found as usual.
+    print(vm.shell("lsblk -rno PATH,FSTYPE /dev/vda; d=$(lsblk -rno PATH,FSTYPE /dev/vda | "
+                   "awk '$2==\"crypto_LUKS\"{print $1}' | tail -1); [ -n \"$d\" ] || echo FAILED: NOT ENCRYPTED; "
+                   "cryptsetup luksDump $d 2>/dev/null | grep -E 'Version|Cipher|ENABLED'", 30)[1])
 print(vm.shell(r'''
 r=$(lsblk -rno PATH,FSTYPE /dev/vda | awk '$2=="btrfs"||$2=="ext4"{print $1}' | tail -1); mkdir -p /m
 mount -o subvol=@ $r /m 2>/dev/null || mount $r /m
 sed -i 's#zswap.enabled=0#zswap.enabled=0 console=tty0 systemd.debug-shell=1 systemd.default_debug_tty=ttyS0#' /m/boot/grub/grub.cfg /m/etc/default/grub.d/50-vortex.cfg
 grep -E "^menuentry|^submenu" /m/boot/grub/grub.cfg | cut -d"'" -f2; grep -c ttyS0 /m/boot/grub/grub.cfg
-grep -E "^sudo:|^gamemode:" /m/etc/group; umount /m; sync''', 40)[1])
+grep -E "^sudo:|^gamemode:" /m/etc/group; grep ^luks /m/etc/crypttab; umount /m; sync''', 40)[1])
 vm.off(clean=False)

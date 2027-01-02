@@ -69,6 +69,8 @@ GLYPHS = {
     "flag": p("M23 50V15l22 8-22 9") + p("M16 50h16"),
     "train": rect(19, 13, 26, 29, 7) + rect(23.5, 18, 17, 10, 2, C) + dot(26, 35, 2.4, C) + dot(38, 35, 2.4, C) + p("M24 44l-5 7M40 44l5 7"),
     "rocket": p("M32 11c8 6 11 14 9 25H23c-2-11 1-19 9-25z", F) + dot(32, 25, 4, C) + p("M22 32l-6 9 7-1M42 32l6 9-7-1M32 41v9"),
+    "access": dot(32, 17, 4.5) + p("M17 26l11 3v8l-5 13M47 26l-11 3v8l5 13M28 29h8M28 37h8"),
+    "drive": rect(14, 31, 36, 18, 5) + dot(42, 40, 2.6, C) + p("M32 12v13M25 19l7 7 7-7"),
     # flat symbols for buttons
     "lock": rect(17, 29, 30, 22, 6) + p("M23 29v-6a9 9 0 0 1 18 0v6"),
     "moon": p("M39 13a19.500 19.500 0 1 0 13 26A16.500 16.500 0 0 1 39 13z", F),
@@ -108,6 +110,8 @@ APPS = {   # symbol, finish, icon names
     "video-display": ("display", "dark", "display preferences-desktop-display"),
     "preferences-system-time": ("clock", "white", ""),
     "battery": ("battery", "dark", ""),
+    "preferences-desktop-accessibility": ("access", "red", ""),
+    "vortex-backup": ("drive", "white", ""),
     "vortex-recovery": ("undo", "red", ""),
     "preferences-desktop-theme": ("palette", "red", "preferences-color"),
     "computer": ("computer", "white", ""),

@@ -1,0 +1,5 @@
+# Bigger text (Settings > Accessibility), before the desktop reads its fonts.
+# The file exists only while a size other than 100% is chosen. Sourced, not executed.
+if [ -s "$HOME/.config/vortex/xresources" ]; then
+    /usr/bin/xrdb -nocpp -merge "$HOME/.config/vortex/xresources" || true
+fi

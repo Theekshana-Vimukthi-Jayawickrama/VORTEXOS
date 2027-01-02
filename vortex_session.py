@@ -80,7 +80,8 @@ def effects(action):
         running = []
     if action == "stop" or running or vortex_boost.state_file().exists():
         return
-    if system.effects_wanted(system.load_settings()["effects"], profile_name(), renderer()):
+    settings = system.load_settings()
+    if not settings["high_contrast"] and system.effects_wanted(settings["effects"], profile_name(), renderer()):
         spawn(PICOM)
 
 
@@ -108,6 +109,8 @@ def login():
     if not live:
         system.run(["/usr/bin/xdg-user-dirs-update"])
     effects("start")
+    if settings["screen_reader"]:
+        spawn(["/usr/bin/systemctl", "--user", "start", "vortex-screen-reader.service"])
     # nm-applet (61 MiB measured) is not needed: Settings has a Wi-Fi page.
     seen = system.CONFIG.parent / "welcomed"
     if live or not seen.exists():

@@ -1,0 +1,12 @@
+# The program itself stops at once if it already looked today, or while a game runs.
+[Unit]
+Description=Vortex update reminder
+ConditionKernelCommandLine=!boot=live
+
+[Timer]
+OnStartupSec=5min
+OnUnitActiveSec=6h
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target

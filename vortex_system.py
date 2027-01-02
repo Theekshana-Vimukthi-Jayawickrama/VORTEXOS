@@ -10,7 +10,9 @@ from pathlib import Path
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "vortex/settings.json"
 DEFAULTS = {"effects": "auto", "overlay": False, "wallpaper": "", "display": {},
-            "screen_off_minutes": 10, "keyboard": "", "pinned": []}
+            "screen_off_minutes": 10, "keyboard": "", "pinned": [], "update_reminder": True,
+            "backup_settings": False, "text_size": 100, "high_contrast": False, "screen_reader": False}
+TEXT_SIZES = (100, 125, 150, 200)
 WALLPAPER = "/usr/share/vortex/wallpaper.png"
 BACKGROUND = ["/usr/bin/choom", "-n", "900", "--", "/usr/bin/systemd-run", "--user", "--quiet",
               "--collect", "--scope", "--slice=vortex-background.slice", "-p", "OnSuccess=vortex-tidy.service", "--"]
@@ -43,6 +45,8 @@ def load_settings(path=None):
         pass
     if settings["effects"] not in ("auto", "on", "off"):
         settings["effects"] = "auto"
+    if settings["text_size"] not in TEXT_SIZES:
+        settings["text_size"] = 100
     return settings
 
 

@@ -17,4 +17,12 @@ printf '[Journal]\nStorage=persistent\nSystemMaxUse=100M\n' > /etc/systemd/journ
 # Mount the EFI partition only when something needs it, so a power cut while
 # you play cannot damage it.
 sed -i -E '\|[[:space:]]/boot/efi[[:space:]]|s|defaults,umask=0077[[:space:]]+0[[:space:]]+2|umask=0077,noauto,x-systemd.automount,x-systemd.idle-timeout=60 0 0|' /etc/fstab
+# Encrypted disk: GRUB asks for the passphrase. The key file lets the system open the disk a second
+# time without asking again; it lies on the encrypted disk and only root can read it.
+if [ -e /crypto_keyfile.bin ]; then
+    chmod 000 /crypto_keyfile.bin
+    echo 'KEYFILE_PATTERN="/crypto_keyfile.bin"' >> /etc/cryptsetup-initramfs/conf-hook
+    echo 'UMASK=0077' > /etc/initramfs-tools/conf.d/vortex-encrypted
+    echo 'GRUB_ENABLE_CRYPTODISK=y' > /etc/default/grub.d/60-vortex-encrypted.cfg
+fi
 update-initramfs -u -k all

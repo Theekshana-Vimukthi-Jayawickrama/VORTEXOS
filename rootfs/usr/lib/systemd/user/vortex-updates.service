@@ -1,0 +1,9 @@
+# Update reminder: looks once a day whether security updates wait. Installs nothing.
+[Unit]
+Description=Vortex update reminder
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/local/lib/vortex/vortex_updates.py

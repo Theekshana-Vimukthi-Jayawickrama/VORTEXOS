@@ -52,6 +52,13 @@ Follow [BENCHMARK.md](BENCHMARK.md). Until this is done, nobody can say which is
   if sound, USB sticks or a Bluetooth headset behave oddly a minute later.
 - Play a film in VLC and a video in Firefox during a game, and again during training. Note stutter.
 
+## Part 5: backup, encryption and accessibility
+
+- Back up to a USB drive you really use, remove it safely and open the files on another PC.
+- Press Windows key + Alt + S with speakers on: is the voice clear, and does it follow you through Settings?
+- Encrypted installation, only on a PC without files you need: is the passphrase accepted with your keyboard, and how
+  many seconds does opening the disk take?
+
 ## Results
 
 | Date | PC | Version | Part | Result |

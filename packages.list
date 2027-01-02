@@ -95,6 +95,14 @@ ntfs-3g
 exfatprogs
 rsync
 squashfs-tools
+# Screen reader with its voice. Off until asked for; on the ISO because someone who needs
+# it could not install it without it (18.6 MB, 90 MB on disk).
+orca
+speech-dispatcher-espeak-ng
+at-spi2-core
+# Encrypted installation: asks for the passphrase at start. Unused otherwise.
+cryptsetup
+cryptsetup-initramfs
 
 # Networking, audio, Bluetooth and power (daemons start on demand where possible)
 network-manager

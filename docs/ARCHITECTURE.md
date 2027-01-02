@@ -298,7 +298,10 @@ Policies in `/etc/firefox-esr/policies.json`, linked from Firefox's
 
 ## Offline-first
 
-The ISO works with no network. Nothing downloads in the background:
+The ISO works with no network. Only one thing is read in the background, and only on an
+installed system: Debian's public list of security fixes, at most once a day (330 KB, or nothing
+if it did not change), for the [update reminder](#update-reminder-backup-accessibility-encryption-010).
+Everything else is off:
 
 - apt, man-db, e2scrub, fstrim, dpkg-db-backup and logrotate timers masked;
   no unattended-upgrades;
@@ -370,6 +373,23 @@ The launcher opens the local games.html in Firefox on demand. It includes Englis
 - **Cleaning up.** Every app starts in a scope with `OnSuccess=vortex-tidy.service`, so nothing waits in the
   background. `vortex-tidy` compares the user's programs with a fixed list of helpers and desktop parts; one
   unknown name and it does nothing. All helpers are started again by D-Bus or a socket.
+
+## Update reminder, backup, accessibility, encryption (0.10)
+
+- **Update reminder** (`vortex_updates.py`): a user timer, a second of work, no rights. It compares
+  the list with the installed packages and shows one message; the same fixes are mentioned again after
+  a week. It installs nothing: in Updates, apt checks Debian's signatures. A forged list could
+  only cause or hide a message, so after a month without an update check it reminds anyway.
+- **Backup** (`vortex_backup.py`, `vortex_backup_ui.py`): `rsync` as the user, at the lowest priority,
+  running only while the window is open. Files that a run would replace or remove move to a dated
+  folder; a restore only adds files. Programs' caches and installed games are left out.
+- **Accessibility** (`vortex_access.py`): the text size is one X setting that GTK, Qt, IceWM and the
+  browsers follow. High contrast adds a marked block to the user's `gtk.css`. The screen reader is
+  Orca with the eSpeak NG voice. The login screen, the boot menu and the encryption question are not read aloud.
+- **Encryption**: LUKS1 over the whole Btrfs partition, with `/boot` inside. Debian's signed GRUB opens it, so
+  Secure Boot and restore points keep working. LUKS2 with Argon2 would resist guessing better, but this GRUB cannot open
+  it. A second key lies in the encrypted system and its start image (root only), so there is one question, not two. Free space is reported to the SSD
+  (`discard`), so someone with the disk could see how full it is, but not what is on it.
 
 ## Streaming and AI (0.7)
 

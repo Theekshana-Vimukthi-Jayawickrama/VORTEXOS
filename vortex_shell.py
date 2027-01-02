@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 """Vortex desktop: Start menu, quick settings, Settings, Task Manager,
-Software, Updates, Recovery and Welcome. Each window is started on demand
+Software, Updates, Backup, Recovery and Welcome. Each window is started on demand
 and leaves nothing running when it closes.
 
-  vortex-shell games [game]|start|quick|settings [page]|tasks|software|updates|recovery|welcome|modes
+  vortex-shell games [game]|start|quick|settings [page]|tasks|software|updates|backup|recovery|welcome|modes
 """
 import json
 import os
@@ -52,9 +52,10 @@ window.popup:not(.glass) .panel { border-radius: 0; }
   border: 1px solid rgba(255,190,198,.18); border-radius: 12px; }
 .plate { background-image: linear-gradient(to bottom, #4A3A40, #1C1115); border: 1px solid rgba(255,255,255,.22);
   border-radius: 24%; }
-.title { font-size: 22px; font-weight: 700; }
-.head { font-size: 14px; font-weight: 600; }
-.dim { color: #D2B4B9; font-size: 12px; }
+/* pt and not px, so that they follow the text size in Settings > Accessibility */
+.title { font-size: 16.5pt; font-weight: 700; }
+.head { font-size: 10.5pt; font-weight: 600; }
+.dim { color: #D2B4B9; font-size: 9pt; }
 .accent { color: #FF6B78; }
 .warn { color: #FFC46B; }
 .good { color: #86E3AE; }
@@ -92,6 +93,44 @@ switch:checked { background: #E5203A; }
 switch slider { background: #FFF3F4; border-radius: 14px; min-width: 21px; min-height: 21px; border: none; }
 menu, .background.csd { background-color: #241116; color: #FFF3F4; }
 """
+CONTRAST = b"""
+window.vortex, window.vortex.glass, window.popup, window.popup.glass, .panel, .glass .panel, .side, .card, .hero, .cover, .plate,
+menu, .background.csd { background-color: #000000; background-image: none; }
+.panel, .glass .panel, .side, .card, .hero, .cover, button, .hero button, entry, combobox button, spinbutton { border: 1px solid #FFFFFF; }
+window, .panel, .dim, .hero .dim, .accent, .good, .warn { color: #FFFFFF; }
+.accent, .warn { font-weight: 700; }
+button, .hero button, entry, combobox button, spinbutton, treeview.view, textview, textview text {
+  background: #000000; color: #FFFFFF; }
+button.suggested { background: #FFFFFF; color: #000000; }
+button:checked, button.row:checked, button:hover, button.suggested:hover, .hero button:hover, button.danger:hover, button.tile:hover,
+button.row:hover, treeview.view:selected { background: #FFE600; color: #000000; }
+button:checked label, button:hover label { color: #000000; }
+button:disabled, button.suggested:disabled { background: #000000; color: #B8B8B8; border: 1px dashed #B8B8B8; }
+button:focus, button.tile:focus, button.row:focus, entry:focus, button.suggested:focus, button:checked:focus,
+.hero button:focus { border: 2px solid #FFE600; }
+switch, scale trough { background: #000000; border: 1px solid #FFFFFF; }
+switch:checked, scale highlight { background: #FFE600; }
+switch slider, scale slider { background: #FFFFFF; border: 1px solid #000000; }
+"""
+contrast_style = None
+
+
+def text_scale():
+    """1.0 is the normal text size."""
+    dots = Gtk.Settings.get_default().get_property("gtk-xft-dpi")
+    return max(1.0, dots / 1024 / 96) if dots > 0 else 1.0
+
+
+def set_contrast(on):
+    global contrast_style
+    screen = Gdk.Screen.get_default()
+    if on and contrast_style is None:
+        contrast_style = Gtk.CssProvider()
+        contrast_style.load_from_data(CONTRAST)
+        Gtk.StyleContext.add_provider_for_screen(screen, contrast_style, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2)
+    elif not on and contrast_style is not None:
+        Gtk.StyleContext.remove_provider_for_screen(screen, contrast_style)
+        contrast_style = None
 
 
 def glass():
@@ -107,6 +146,7 @@ def install_css():
     settings = Gtk.Settings.get_default()
     settings.set_property("gtk-application-prefer-dark-theme", True)
     settings.set_property("gtk-icon-theme-name", "Vortex")
+    set_contrast(system.load_settings()["high_contrast"])
 
 
 def css(widget, *names):
@@ -121,6 +161,16 @@ def label(text, *classes, wrap=False, x=0.0):
         item.set_line_wrap(True)
         item.set_max_width_chars(68)
     return css(item, *classes)
+
+
+def spoken(control, title):
+    """What the screen reader says for a control whose title is a separate label."""
+    for item in control.get_children() if isinstance(control, Gtk.Box) else [control]:
+        if isinstance(item, Gtk.Button):
+            item.get_accessible().set_description(title)       # "Open, button, Updates"
+        else:
+            item.get_accessible().set_name(title)
+    return control
 
 
 def set_text(item, text):
@@ -247,7 +297,8 @@ class Window(Gtk.Window):
         css(self, "popup" if popup else "vortex")
         area = screen.get_display().get_primary_monitor() or screen.get_display().get_monitor(0)
         self.area = area.get_workarea()
-        width, height = min(width, self.area.width - 16), min(height, self.area.height - 16)
+        scale = text_scale()
+        width, height = (min(round(w * scale), room - 16) for w, room in ((width, self.area.width), (height, self.area.height)))
         self.set_default_size(width, height)
         self.set_icon_name("vortex")
         self.connect("key-press-event", self._key)
@@ -573,6 +624,7 @@ class Settings(Window):
              ("sound", "Sound", "audio-volume-high"), ("network", "Network", "network-wireless"),
              ("bluetooth", "Bluetooth", "bluetooth"), ("gaming", "Gaming", "applications-games"),
              ("look", "Appearance", "preferences-desktop-theme"), ("region", "Time and language", "preferences-system-time"),
+             ("access", "Accessibility", "preferences-desktop-accessibility"),
              ("power", "Power", "battery"), ("care", "Updates and recovery", "system-software-update"))
 
     def __init__(self, app, page="system"):
@@ -628,7 +680,7 @@ class Settings(Window):
         card.pack_start(words, True, True, 0)
         if control:
             control.set_valign(Gtk.Align.CENTER)
-            card.add(control)
+            card.add(spoken(control, title))
         page.add(card)
         return card
 
@@ -883,6 +935,30 @@ class Settings(Window):
         self.card(page, "Keyboard", "Alt+Shift switches between this layout and English.",
                   self.choice(layouts, self.settings["keyboard"], keyboard))
 
+    def page_access(self, page):
+        import vortex_access as access
+
+        def text(value):
+            self.store(text_size=int(value))
+            in_background(lambda: access.text_size(int(value)), lambda _r: None)
+            Gtk.Settings.get_default().set_property("gtk-xft-dpi", round(96 * 1024 * int(value) / 100))
+
+        def contrast(on):
+            self.store(high_contrast=on)
+            set_contrast(on)
+            in_background(lambda: access.contrast(on), lambda _r: spawn([EFFECTS, "restart"]))
+
+        def reader(on):
+            self.store(screen_reader=on)
+            in_background(lambda: access.reader(on), lambda worked: None if worked is True else message(
+                self, "Screen reader", "It could not be changed. Sign out, sign in and try again."))
+        self.card(page, "Text size", "Also makes buttons and the mouse pointer bigger. Apps that are open follow when you open "
+                  "them again.", self.choice([(str(n), f"{n}%") for n in system.TEXT_SIZES], str(self.settings["text_size"]), text))
+        self.card(page, "High contrast", "White on black with clear edges, without glass effects.",
+                  self.toggle(self.settings["high_contrast"], contrast))
+        self.card(page, "Screen reader", "Reads windows and what you type aloud. Windows key + Alt + S turns it on and off at any "
+                  "time. Uses memory only while it is on.", self.toggle(self.settings["screen_reader"], reader))
+
     def page_power(self, page):
         def screen_off(value):
             self.store(screen_off_minutes=int(value))
@@ -896,9 +972,19 @@ class Settings(Window):
             self.card(page, f"Battery {read('capacity')}%", read("status"))
 
     def page_care(self, page):
-        self.card(page, "Updates", "Check for security and driver updates. Nothing downloads until you say so.",
+        self.card(page, "Updates", "Check for security and driver updates. Updates download only when you say so.",
                   button("Open", lambda: shell("updates"), "suggested"))
-        self.card(page, "Restore points", "Go back to how the system was before a change.",
+        def remind(on):
+            self.store(update_reminder=on)
+            system.run(["/usr/bin/systemctl", "--user", *(["unmask"] if on else ["mask", "--now"]), "vortex-updates.timer"])
+            if on:
+                system.run(["/usr/bin/systemctl", "--user", "start", "vortex-updates.timer"])
+        self.card(page, "Remind me of security updates", "Looks once a day and shows a message. Reads only Debian's public list of "
+                  "fixes (about 330 KB), never during a game or on a metered connection.",
+                  self.toggle(self.settings["update_reminder"], remind))
+        self.card(page, "Backup", "Copy your own files to a USB drive, or bring them back.",
+                  button("Open", lambda: shell("backup")))
+        self.card(page, "Restore points", "Go back to how the system was before a change. Your own files are not part of them.",
                   button("Open", lambda: shell("recovery")))
         self.card(page, "Software", "Install or remove apps and game stores.",
                   button("Open", lambda: shell("software")))
@@ -1124,7 +1210,7 @@ class Software(AdminWindow):
         do = button("Remove" if present else "Install", action, *([] if present else ["suggested"]))
         do.set_valign(Gtk.Align.CENTER)
         do.set_sensitive(not live())
-        card.add(do)
+        card.add(spoken(do, name))
         self.body.add(card)
 
     def fill(self):
@@ -1468,6 +1554,9 @@ def main(argv):
     elif name == "modes":
         import vortex_modes_ui
         WINDOWS[name] = vortex_modes_ui.Modes
+    elif name == "backup":
+        import vortex_backup_ui
+        WINDOWS[name] = vortex_backup_ui.Backup
     if name not in WINDOWS:
         print(__doc__.strip())
         return 2

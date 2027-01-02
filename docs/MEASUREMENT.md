@@ -534,3 +534,44 @@ on 30 Dec 2026 in virtual machines:
 - There, the first search asked for the password, downloaded Debian's list (148 MB on the disk) and found the app.
   After all windows were closed, the user's programs used 17 MB.
 - Not tested: a real PC, a real graphics card, a real Windows installation, Bluetooth devices, phones over USB.
+
+## 0.10 (2 Jan 2027)
+
+Virtual machine with 3 cores and 3 GB, no graphics card. One run each unless stated.
+
+**Update reminder**
+- Debian's list of security fixes is 332 KB; if it has not changed, only a few bytes are read. On the test PC it found a real
+  waiting fix (the kernel) and showed one message. A second run on the same day stops before it uses the network (unit test).
+
+**Backup**, with two virtual USB drives (FAT32 and ext4)
+- First run, change and delete files, second run, restore: the older versions were in `older`, missing files came back
+  identical, and a newer file on the PC was not touched.
+- A file name that FAT32 cannot store was named in the message; everything else was copied.
+- Found by testing with the mouse and fixed: that message said "Is the drive still connected?", and after a backup the
+  window went back to the first drive in the list.
+- Not tested: a real USB drive, a drive pulled out while copying, exFAT and NTFS drives, very large collections.
+
+**Accessibility**
+- Text at 150 and 200%, and high contrast, in the Start menu, Settings, Software, Backup and the text editor. All of it still fits on a
+  1280×800 screen.
+- Screen reader: its log shows it spoke the buttons and lists of Settings, the Start menu's search field and typed
+  letters. While on it uses about 65 MB (Orca 46, speech 17, connection 2). Turned off, nothing of it was left after 7 s.
+- Not tested: how it sounds (the virtual machine has no speakers), braille displays, the installer with the screen reader.
+
+**Encryption**
+- Empty disk, UEFI with Secure Boot: installed in 5 min 27 s from a quickly packed test ISO. One passphrase
+  at start (after the fix below), no service failed, the key file and start image are unreadable for normal users, free space is reported to the disk.
+- From Enter to the boot menu it took between about 10 and 31 seconds (two starts timed). The boot loader does
+  this work without the processor's fast instructions.
+- A wrong passphrase opens nothing. A restore point started from the boot menu.
+- Found by testing and fixed: the system asked for the passphrase a second time, without showing the question.
+- Not tested: the effect on game loading times, other keyboards, a real PC.
+
+**The ISO** (2 047 148 032 bytes, 1.9 GiB; 27 MB more than 0.9; SHA-256
+`a1586792ecc03739c3a4d00b8c778b823fbec2c62569f768356114c37e42fc24`)
+- All 292 checksums inside are right. Compared with 0.9, only the intended files and 33 new packages differ.
+- Starts to the desktop with BIOS, UEFI and UEFI with Secure Boot.
+- Installed next to a stand-in for Windows (Secure Boot on, 6 min 3 s on a busy PC): the boot menu lists both, all 301
+  files on the Windows partition and its boot file are bit for bit the same as before. No service failed at the first start.
+- With all windows closed the installed system used 209 MB and no swap, and no Vortex program was running. The screen
+  reader's services were off and the daily check was scheduled.

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Backup
+Comment=Copy your files to a USB drive
+Exec=/usr/local/bin/vortex-shell backup
+Icon=vortex-backup
+Categories=System;
+Terminal=false

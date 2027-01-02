@@ -3,7 +3,7 @@
 A light gaming system for PCs, based on Debian 13. Try it from a USB stick,
 then install it next to Windows or on its own disk. No Linux commands needed.
 
-**Status: 0.9 test release.** Installing, dual boot, updates, restore points,
+**Status: 0.10 test release.** Installing, dual boot, updates, restore points,
 the desktop and Gaming Mode work in virtual machines (UEFI and BIOS). It has
 **not yet been tested on real graphics cards**, and no game FPS has been
 measured. Use a spare PC or a spare disk, and back up first.
@@ -24,7 +24,10 @@ measured. Use a spare PC or a spare disk, and back up first.
 | AI | Train models with PyTorch; it pauses while you play. [More](docs/MODES.md#ai-training) |
 | Graphics | AMD and Intel are ready at once. NVIDIA's own driver is one button in Drivers. |
 | Safety | A restore point before every update and driver change. Broken desktop? Pick Vortex Recovery in the boot menu. |
-| Privacy | No telemetry, no adverts, no background downloads. |
+| Backup | Copy your own files to a USB drive and bring them back. Deleted and changed files stay on the drive. [More](docs/INSTALL.md#backup) |
+| Encryption | Optional when installing: the disk opens only with your passphrase. [Read this first](docs/INSTALL.md#encryption) |
+| Accessibility | Bigger text, high contrast and a screen reader (Win+Alt+S), also on the USB stick. |
+| Privacy | No telemetry, no adverts. Once a day it reads Debian's public list of security fixes to remind you; you can turn that off. |
 
 ## Get started
 

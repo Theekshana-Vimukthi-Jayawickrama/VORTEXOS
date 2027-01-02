@@ -1,0 +1,14 @@
+# Settings > Accessibility > Screen reader, or Super+Alt+S.
+[Unit]
+Description=Vortex screen reader (Orca)
+BindsTo=vortex-a11y-bus.service
+Wants=speech-dispatcher.service
+After=vortex-a11y-bus.service speech-dispatcher.service
+
+[Service]
+ExecStart=/usr/bin/orca --replace
+ExecStopPost=-/usr/bin/systemctl --user --no-block stop vortex-a11y-bus.service speech-dispatcher.service speech-dispatcher.socket
+# Orca sometimes needs half a minute to quit; it has nothing to save.
+TimeoutStopSec=5
+Restart=on-failure
+RestartSec=2

@@ -27,7 +27,7 @@ class Desktop(unittest.TestCase):
         windows = set(re.findall(r'"(\w+)": [A-Z]\w+', shell[shell.index("WINDOWS = {"):].split("}")[0]))
         self.assertGreaterEqual(windows, {"start", "quick", "settings", "tasks", "software",
                                           "updates", "recovery", "welcome"})
-        windows |= {"games", "modes"}        # loaded from their own files only when opened
+        windows |= {"games", "modes", "backup"}        # loaded from their own files only when opened
         used = set()
         for path in list((FS / "usr/share/applications").glob("*.desktop")) + [
                 FS / "etc/X11/icewm/keys", FS / "etc/X11/icewm/toolbar"]:
@@ -54,7 +54,9 @@ class Desktop(unittest.TestCase):
 
     def test_no_background_programs_from_desktop(self):
         session = (ROOT / "vortex_session.py").read_text(encoding="utf-8")
-        self.assertEqual(set(re.findall(r'spawn\(\["(/usr/bin/[\w-]+)"', session)), set())
+        # Only the screen reader, and only for a user who turned it on.
+        self.assertEqual(re.findall(r'spawn\(\["(/usr/bin/[\w-]+)"', session), ["/usr/bin/systemctl"])
+        self.assertRegex(session, r'if settings\["screen_reader"\]:\n\s+spawn\(\["/usr/bin/systemctl", "--user", "start", "vortex-screen-reader')
 
     def test_gaming_mode_hooks(self):
         ini = text("etc/gamemode.ini")

@@ -1,0 +1,9 @@
+# The connection between programs and the screen reader. Debian starts it for every
+# GTK or Qt program; in Vortex only the screen reader does (docs/SERVICES.md).
+[Unit]
+Description=Vortex accessibility bus
+
+[Service]
+Type=dbus
+BusName=org.a11y.Bus
+ExecStart=/usr/libexec/at-spi-bus-launcher

@@ -202,3 +202,17 @@ the live polkit rule. Turned back on: `fstrim.timer`, `dpkg-db-backup.timer`,
 | `vortex-modes.desktop` | Start menu entry for Modes |
 
 The image build also removes one `xrdb` file that started the C compiler at each login.
+
+## 0.10 image files
+
+| File | Role |
+|---|---|
+| `vortex-updates.timer`, `vortex-updates.service` | update reminder: starts a few minutes after login and every six hours, reads Debian's list of security fixes at most once a day and ends. Not on the live system, during games or on metered connections |
+| `vortex-screen-reader.service`, `vortex-a11y-bus.service` | the screen reader and its connection to programs; started only by the user |
+| `35vortex-text` | login script: loads the chosen text size. One file check when the size is normal |
+| `vortex-backup.desktop` | Start menu entry |
+
+Debian starts the accessibility bus for every window once `at-spi2-core` is
+installed. Vortex masks `at-spi-dbus-bus.service`, turns off
+`speech-dispatcher.socket` and removes `90qt-a11y`, so none of it runs until the
+screen reader is turned on. `cryptsetup` does nothing on an unencrypted disk.

@@ -8,6 +8,7 @@ key "Super+e"                /usr/bin/pcmanfm
 key "Super+g"                /usr/local/bin/vortex-shell games
 key "Super+l"                /usr/bin/dm-tool lock
 key "Ctrl+Shift+Esc"         /usr/local/bin/vortex-shell tasks
+key "Super+Alt+s"            /usr/local/lib/vortex/vortex_access.py reader
 key "Print"                  /usr/local/bin/vortex-screenshot
 key "XF86AudioRaiseVolume"   /usr/bin/wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+
 key "XF86AudioLowerVolume"   /usr/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
