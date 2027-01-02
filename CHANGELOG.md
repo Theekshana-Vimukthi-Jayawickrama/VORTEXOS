@@ -1,5 +1,14 @@
 # Changelog
 
+## Test branch: Vortex Files and Vortex Island (not released)
+
+- **Vortex Files** (by Dinuwan): a new file manager with tabs, tags, a Trash and a Storage page. PCManFM stays as "Files (classic)".
+- **Vortex Island** (by Dinuwan): a pill at the top of the screen for music, timers and training. Off until started in
+  Settings > Appearance, because it needs memory all the time and no program reports to it yet.
+- Combined with 0.11.1. Fixed on the way: the Island stopped moving after its first change and opened at the left;
+  its Settings buttons did nothing; copying blocked the Files window; grey lists and too high selections.
+- Effects without a graphics card run only if set to On, as before.
+
 ## 0.11.1 (2 Jan 2027)
 
 - Fixed: Win+M and other shortcuts with the Windows key could open the Start menu instead, mostly the first time after a start.

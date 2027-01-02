@@ -3,7 +3,8 @@
 Software, Updates, Backup, Recovery and Welcome. Each window is started on demand
 and leaves nothing running when it closes.
 
-  vortex-shell games [game]|start|quick|settings [page]|tasks|software|updates|backup|recovery|welcome|switch|modes
+  vortex-shell games [game]|start|quick|settings [page]|tasks|software|updates|backup|recovery|welcome|switch|modes|
+               island [action]
 """
 import json
 import os
@@ -251,6 +252,11 @@ def shell(*args):
     spawn([sys.executable, str(Path(__file__).resolve()), *args])
 
 
+def island(*args):
+    """Run a Vortex Island command in its own GTK4 process."""
+    return spawn(["/usr/local/bin/vortex-island", *args])
+
+
 def in_background(work, done):
     """Run work() off the GUI thread, then done(result or exception)."""
     def job():
@@ -336,13 +342,13 @@ class Window(Gtk.Window):
 
 
 # --- Start menu -------------------------------------------------------------
-PINNED = ["vortex.desktop", "steam.desktop", "google-chrome.desktop", "firefox-esr.desktop", "pcmanfm.desktop",
+PINNED = ["vortex.desktop", "steam.desktop", "google-chrome.desktop", "firefox-esr.desktop", "vortex-files.desktop",
           "vortex-modes.desktop", "vortex-software.desktop", "vortex-settings.desktop", "vortex-tasks.desktop",
           "vlc.desktop", "com.obsproject.Studio.desktop", "vortex-drivers.desktop",
           "vortex-updates.desktop", "openttd.desktop"]
 
 
-FRIENDLY = {"pcmanfm.desktop": "Files", "firefox-esr.desktop": "Firefox", "vlc.desktop": "Music and video",
+FRIENDLY = {"vortex-files.desktop": "Files", "pcmanfm.desktop": "Files (classic)", "firefox-esr.desktop": "Firefox", "vlc.desktop": "Music and video",
             "org.xfce.ristretto.desktop": "Pictures", "galculator.desktop": "Calculator", "uget-gtk.desktop": "Downloads",
             "jstest-gtk.desktop": "Controller test", "com.obsproject.Studio.desktop": "OBS Studio",
             "vortex-drivers.desktop": "Drivers", "arandr.desktop": "Arrange screens",
@@ -904,6 +910,11 @@ class Settings(Window):
         row.add(button("Vortex", lambda: (self.store(wallpaper=""), spawn(
             ["/usr/bin/feh", "--no-fehbg", "--bg-fill", system.WALLPAPER]))))
         self.card(page, "Wallpaper", "", row)
+        island_row = box(False, 8)
+        island_row.add(button("Toggle", lambda: island("toggle")))
+        island_row.add(button("Stop", lambda: island("stop")))
+        self.card(page, "Vortex Island", "Floating top-center glass pill for live music, timers, transfers and AI training.",
+                  island_row)
 
     def page_region(self, page):
         zones = Gtk.EntryCompletion()
@@ -1568,6 +1579,11 @@ def opened_since(own, proc="/proc"):
 
 def main(argv):
     name = argv[1] if len(argv) > 1 else "start"
+    if name == "island":
+        if os.geteuid() == 0:
+            print("Open this as a normal user.", file=sys.stderr)
+            return 1
+        os.execv("/usr/local/bin/vortex-island", ["vortex-island", *argv[2:]])
     if name == "games":
         import vortex_library_ui      # only this window needs it
         WINDOWS[name] = vortex_library_ui.Games

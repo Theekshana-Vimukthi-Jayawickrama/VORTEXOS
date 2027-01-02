@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=Vortex Files — browse folders, drives and storage
+Exec=/usr/local/bin/vortex-files %U
+Icon=system-file-manager
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+Terminal=false

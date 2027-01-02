@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Vortex Island
+Comment=Live activities pill — music, timers, downloads, training, streaming
+Exec=/usr/local/bin/vortex-island
+Icon=system-file-manager
+Categories=System;
+Terminal=false

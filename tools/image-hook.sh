@@ -18,6 +18,7 @@ test -x /usr/bin/mangohud
 if test -x /usr/bin/gamescope; then echo "gamescope: present"; else echo "gamescope: absent (default trixie build)"; fi
 python3 -c 'import sys; sys.path.insert(0, "/usr/local/lib/vortex"); import vortex_launch, vortex_compat, vortex_library, vortex_profiles, vortex_boost, vortex_steam, vortex_system, vortex_recovery; import vortex_admin; vortex_admin.catalog(); import vortex_games, vortex_exe, vortex_stream, vortex_ai, vortex_check; import ast; ast.parse(open("/usr/local/lib/vortex/vortex_ai_sample.py").read())'
 python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk; import sys; sys.path.insert(0, "/usr/local/lib/vortex"); import vortex_modes_ui, vortex_mode_ui'
+python3 -c 'import gi; gi.require_version("Gtk", "4.0"); from gi.repository import Gtk; import sys; sys.path.insert(0, "/usr/local/lib/vortex"); import vortex_files, vortex_island'
 python3 -c 'import ensurepip, venv'
 for script in /etc/systemd/*-environment-generators/60-* /etc/initramfs-tools/hooks/vortex-small; do test -x "$script"; done
 for driver in iHD radeonsi i965; do test -e /usr/lib/x86_64-linux-gnu/dri/${driver}_drv_video.so; done

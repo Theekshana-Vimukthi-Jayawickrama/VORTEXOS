@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Storage
+Comment=See what is using space on each drive
+Exec=/usr/local/bin/vortex-files --storage
+Icon=drive-harddisk
+Categories=System;
+Terminal=false

@@ -28,14 +28,17 @@ class Logic(unittest.TestCase):
         with self.assertRaises(ValueError):
             system.display_command("DP-1;x", "1x1", 60)
 
-    def test_effects_need_a_gpu(self):
-        want = system.effects_wanted
-        self.assertTrue(want("auto", "Mid", "NVIDIA GeForce GTX 1650"))
-        self.assertFalse(want("auto", "Mid", "llvmpipe (LLVM 19)"))
-        self.assertFalse(want("auto", "Ultra Lite", "Mesa Intel(R) HD"))
-        self.assertFalse(want("off", "High", "AMD Radeon"))
-        self.assertTrue(want("on", "Legacy", "AMD Radeon HD 5450"))
-        self.assertFalse(want("on", "High", "llvmpipe"))
+    def test_effects_modes(self):
+        mode = system.effects_mode
+        self.assertEqual(mode("auto", "Mid", "NVIDIA GeForce GTX 1650"), "gpu")
+        # Without a graphics card the light xrender config runs only if the user asks for effects.
+        self.assertEqual(mode("auto", "Mid", "llvmpipe (LLVM 19)"), "off")
+        self.assertEqual(mode("on", "High", "llvmpipe"), "software")
+        self.assertEqual(mode("auto", "Legacy", ""), "off")
+        self.assertEqual(mode("auto", "Ultra Lite", "Mesa Intel(R) HD"), "off")
+        self.assertEqual(mode("off", "High", "AMD Radeon"), "off")
+        self.assertEqual(mode("off", "High", "llvmpipe"), "off")
+        self.assertEqual(mode("on", "Legacy", "AMD Radeon HD 5450"), "gpu")
 
     def test_graphics_advice(self):
         intel, nouveau, nvidia = ("0x8086", "i915", True), ("0x10de", "nouveau", False), ("0x10de", "nvidia", False)

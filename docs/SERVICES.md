@@ -91,7 +91,8 @@ What does start at login, from `/etc/X11/icewm/startup`:
 
 1. `xsetroot` sets the background colour and exits;
 2. `vortex-session` applies the user's settings and exits. It starts picom on
-   PCs with a real GPU, `lxpolkit` on installed systems (the password window),
+   PCs with a real GPU (without one only if effects are set to On),
+   `lxpolkit` on installed systems (the password window),
    and Welcome in the live session or on the first login.
 
 `icewm-session` itself runs with `--nobg --notray`, so no wallpaper process.
@@ -222,3 +223,13 @@ screen reader is turned on. `cryptsetup` does nothing on an unencrypted disk.
 | File | Why |
 |---|---|
 | `vortex-mode.service` | keeps Gaming Mode on while Gaming is chosen in the Mode Switcher. Never starts by itself |
+
+## Vortex Files + Island image files (local integration)
+
+| File | Role |
+|---|---|
+| `vortex-files`, `vortex-island` | launchers for the GTK 4 apps in `/usr/local/lib/vortex/vortex_files` and `vortex_island` |
+| `vortex-files.desktop`, `vortex-island.desktop`, `vortex-storage.desktop` | Start menu entries; Files is the default for folders, PCManFM stays installed as classic fallback |
+| `picom-software.conf` | light effects without a graphics card, only if effects are set to On |
+
+Vortex Island does not start at login: it needs about 73 MB and no program reports to it yet. Settings > Appearance starts and stops it.

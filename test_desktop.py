@@ -36,6 +36,17 @@ class Desktop(unittest.TestCase):
         for page in re.findall(r'\("(\w+)", "[^"]+", "[\w-]+"\)', shell[shell.index("PAGES = "):shell.index("def __init__(self, app, page=")]):
             self.assertIn(f"def page_{page}(", shell)
 
+    def test_gtk4_apps(self):
+        """Calls that GTK 4 removed fail only while the window is drawn, so look for them here."""
+        for path in [*(ROOT / "vortex_island").glob("*.py"), *(ROOT / "vortex_files").glob("*.py")]:
+            code = path.read_text(encoding="utf-8")
+            for gone in (".queue_draw_area(", ".show_all(", ".pack_start(", "Gtk.main("):
+                self.assertNotIn(gone, code, path.name)
+        shell = (ROOT / "vortex_shell.py").read_text(encoding="utf-8")
+        self.assertNotIn('"-m", "vortex_island"', shell)      # python would not find it
+        startup = (ROOT / "rootfs/etc/X11/icewm/startup").read_text(encoding="utf-8")
+        self.assertNotIn("vortex-island", startup)            # 73 MB that nothing uses yet
+
     def test_start_menu_gives_way_to_a_shortcut(self):
         """Win+M also presses Win. The function is run alone, because this PC may have no GTK."""
         import tempfile

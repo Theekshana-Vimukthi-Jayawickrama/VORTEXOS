@@ -75,6 +75,11 @@ cp -R "$src/rootfs/." "$base/"
 for module in "$src"/vortex*.py; do
     install -Dm644 "$module" "$base/usr/local/lib/vortex/$(basename "$module")"
 done
+# Vortex Files + Vortex Island (GTK 4 native apps, packages not single modules).
+for app in vortex_files vortex_island; do
+    mkdir -p "$base/usr/local/lib/vortex/$app"
+    cp "$src/$app"/*.py "$base/usr/local/lib/vortex/$app/"
+done
 install -Dm644 "$src/vortex.desktop" "$base/usr/share/applications/vortex.desktop"
 install -Dm644 "$src/firewall.conf" "$base/etc/nftables.conf"
 install -Dm644 "$src/zram-generator.conf" "$base/etc/systemd/zram-generator.conf"

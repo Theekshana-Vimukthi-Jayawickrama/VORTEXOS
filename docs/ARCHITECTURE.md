@@ -77,7 +77,7 @@ so it can be tested alone.
 
 | Part | How it works | Memory when not in use |
 |---|---|---|
-| Glass (transparency, blur, rounded corners, animations) | picom with `picom.conf`; `vortex-effects` starts it only if OpenGL runs on a real GPU and the profile is Low or better; Settings can force on or off | none if off |
+| Glass (transparency, blur, rounded corners, animations) | picom with `picom.conf` (glx) on a real GPU if the profile is Low or better. Without one: off, or the light `picom-software.conf` (xrender) if effects are set to On | none if off |
 | During games | Gaming Mode stops picom; fullscreen windows bypass it even before that | none |
 | Notifications | dunst (`dunstrc`), started by D-Bus at the first notification | none until then |
 | Start menu and apps | GTK 3 windows | none |
@@ -420,3 +420,10 @@ Both modes only start other programs; no Vortex process stays behind.
 - Both files are in `/run/user`, so a restart clears them. At login `vortex-session` also ends a mode left from a
   session before.
 - The window asks for the state once when it opens. It does not poll.
+
+## Vortex Files and Vortex Island (GTK 4, by Dinuwan)
+
+- `vortex_files` is the file manager with a Storage page. Delete moves files to the Trash and never deletes for good.
+  Copying runs beside the window; closing the window lets a copy finish.
+- `vortex_island` is a small pill at the top of the screen. Programs send it messages through a private socket
+  in `/run/user`. No part of Vortex does that yet, so it shows only the time and is not started at login.

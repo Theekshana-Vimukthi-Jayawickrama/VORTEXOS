@@ -605,3 +605,18 @@ Virtual machine with 3 cores and 2.5 GB, no graphics card. Each case once, on th
   empty caches. Then Gaming, AI training and General use by keyboard: every setting was right.
 - The finished 0.11.1 ISO: 292 checksums right, and it reached the desktop with BIOS, Secure Boot and UEFI. It was not
   installed again; it differs from 0.11 only in this fix and the version number.
+
+## Vortex Files and Vortex Island on the test branch (2 Jan 2027)
+
+Virtual machine, 3 cores, 2.5 GB, no graphics card, each value measured once. Memory used at rest after login:
+
+| | Memory |
+|---|---|
+| 0.11.1 alone | 199 MB |
+| with both apps, Island started at login and light effects on | 272 MB |
+| with both apps, neither running (as set on this branch) | 196 MB |
+
+- Window open: Vortex Files 165 MB, PCManFM 26 MB (PSS, same system).
+- Island at rest: no measurable processor use. Expanded with music playing: 58% of one core, because the processor draws it here.
+- Tried by mouse: copy, delete, restore, and copying 15 001 files while changing folders. All files arrived.
+- Not tested: a real graphics card, USB sticks, network shares, high contrast and 200% text in the new windows, and an ISO.
