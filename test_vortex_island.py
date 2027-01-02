@@ -418,3 +418,89 @@ class IslandShapeTests(unittest.TestCase):
         self.assertNotIn("px - 6", src)
         render = (ROOT / "vortex_island" / "render.py").read_text()
         self.assertIn("base_alpha = (0.10", render)  # clear glass, bg reads through
+
+
+class ExpandedMorphDamageTests(unittest.TestCase):
+    """Regression 2 Jan: state=expanded but pill stayed compact on screen
+    under picom use-damage because morph frames damaged only the old
+    pill bounds + margin."""
+
+    def test_morphing_frames_damage_full_canvas(self):
+        from vortex_island.animation import redraw_region
+        self.assertIsNone(redraw_region(True, (150, 10, 236, 36)))
+        self.assertIsNotNone(redraw_region(False, (150, 10, 236, 36)))
+        self.assertIsNone(redraw_region(False, (0, 0, 0, 0)))
+
+    def test_expand_morph_reaches_expanded_geometry(self):
+        morph = SpringMorph()
+        morph.configure_for("compact", immediate=True)
+        morph.configure_for("expanded_multi")
+        for _ in range(240):
+            if not morph.step(1.0 / 60.0):
+                break
+        vals = morph.values()
+        self.assertGreater(vals["height"], 200.0)
+        self.assertGreater(vals["width"], 470.0)
+        self.assertGreater(vals["expand_mix"], 0.99)
+
+    def test_window_full_redraw_on_preset_change(self):
+        src = (ROOT / "vortex_island" / "window.py").read_text()
+        self.assertIn("redraw_region(still_morphing", src)
+        self.assertIn("_settle_redraw", src)
+
+
+class MprisProducerTests(unittest.TestCase):
+    def _runner_factory(self, snapshots):
+        calls = []
+        state = {"i": 0}
+        def runner(argv):
+            calls.append(list(argv))
+            if "metadata" in argv:
+                snap = snapshots[min(state["i"], len(snapshots) - 1)]
+                state["i"] += 1
+                return snap[0]
+            if "position" in argv:
+                snap = snapshots[min(state["i"] - 1, len(snapshots) - 1)]
+                return snap[1]
+            return ""
+        return runner, calls
+
+    def test_parse_and_payload(self):
+        from vortex_island.mpris import activity_payload, parse_metadata
+        players = parse_metadata(
+            "vlc\tPlaying\tCrimson Horizon\tVortex Synth Ensemble\tAlbum\t238000000\tfile:///tmp/song.mp3\n"
+        )
+        self.assertEqual(len(players), 1)
+        self.assertEqual(players[0]["duration_s"], 238.0)
+        payload = activity_payload(players[0], position_s=59.5)
+        self.assertEqual(payload["id"], "mpris-vlc")
+        self.assertEqual(payload["kind"], "music")
+        self.assertAlmostEqual(payload["progress"], 0.25, places=3)
+        self.assertFalse(payload["paused"])
+        self.assertEqual(payload["metadata"]["elapsed_s"], 59.5)
+
+    def test_poll_posts_updates_and_ends(self):
+        from vortex_island.mpris import MprisProducer
+        line = "vlc\tPlaying\tReal Song\tReal Artist\t\t120000000\tfile:///tmp/real.wav\n"
+        runner, _calls = self._runner_factory([(line, "10.0"), (line, "11.0"), ("", "")])
+        ctrl = IslandController()
+        producer = MprisProducer(ctrl, runner=runner)
+        self.assertTrue(producer.poll())
+        self.assertEqual(ctrl.primary.title, "Real Song")
+        self.assertAlmostEqual(ctrl.primary.progress, 10.0 / 120.0, places=4)
+        producer.poll()
+        self.assertAlmostEqual(ctrl.primary.progress, 11.0 / 120.0, places=4)
+        producer.poll()  # player gone -> activity ends
+        self.assertIsNone(ctrl.primary)
+
+    def test_control_forwards_transport(self):
+        from vortex_island.mpris import MprisProducer
+        runner, calls = self._runner_factory([("", "")])
+        producer = MprisProducer(IslandController(), runner=runner)
+        self.assertTrue(producer.control("mpris-vlc", "play_pause"))
+        self.assertIn(["playerctl", "-p", "vlc", "play-pause"], calls)
+        self.assertFalse(producer.control("demo-music", "play_pause"))
+
+    def test_playerctl_in_packages(self):
+        pkgs = (ROOT / "packages.list").read_text().splitlines()
+        self.assertIn("playerctl", [p.strip() for p in pkgs])

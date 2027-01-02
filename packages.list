@@ -185,6 +185,7 @@ gstreamer1.0-libav
 # Apps
 firefox-esr
 vlc
+playerctl
 obs-studio
 qt6-svg-plugins
 # Unpacks RAR archives (xarchiver uses it).

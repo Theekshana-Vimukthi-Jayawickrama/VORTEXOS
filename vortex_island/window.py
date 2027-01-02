@@ -28,8 +28,9 @@ except (ValueError, ImportError):
     GdkX11 = None
 
 from .activities import Activity, ActivityKind  # noqa: E402
-from .animation import GEOMETRY_PRESETS, SpringMorph, is_reduced_motion  # noqa: E402
-from .ipc import IslandServer  # noqa: E402
+from .animation import GEOMETRY_PRESETS, SpringMorph, is_reduced_motion, redraw_region  # noqa: E402
+from .ipc import IslandServer
+from .mpris import MprisProducer  # noqa: E402
 from .render import IslandRenderer  # noqa: E402
 from .state import IslandController, IslandSettings, IslandState  # noqa: E402
 from .style import ISLAND_CSS, is_on_battery  # noqa: E402
@@ -324,6 +325,14 @@ class IslandWindow(Gtk.Window):
         self.controller = controller or IslandController(on_open_app=default_open_app)
         if self.controller.on_open_app is None:
             self.controller.on_open_app = default_open_app
+        prev_action = self.controller.on_action
+        def _on_action(activity, action_id, _prev=prev_action):
+            # Real MPRIS players get real transport commands.
+            if activity is not None and str(activity.id).startswith("mpris-"):
+                self.mpris.control(str(activity.id), action_id)
+            if _prev is not None:
+                _prev(activity, action_id)
+        self.controller.on_action = _on_action
         prev_change = self.controller.on_change
         self.controller.on_change = lambda ctrl: (
             prev_change(ctrl) if prev_change else None,
@@ -350,6 +359,9 @@ class IslandWindow(Gtk.Window):
         self._drag_active: bool = False
         self._drag_consumed: bool = False
         self._last_shape = None
+        self._last_preset = None
+        self._mpris_timer_id: int = 0
+        self.mpris = MprisProducer(self.controller)
 
         # Drawing surface
         self.area = Gtk.DrawingArea()
@@ -372,6 +384,8 @@ class IslandWindow(Gtk.Window):
 
         self._sync_morph_targets(immediate=True)
         self._schedule_clock_minute_tick()
+        if os.environ.get("VORTEX_ISLAND_NO_MPRIS") != "1" and self.mpris.available:
+            self._mpris_timer_id = GLib.timeout_add(1000, self._on_mpris_poll)
 
     # --- GTK4 event controllers ---------------------------------------------
     def _attach_controllers(self) -> None:
@@ -579,6 +593,8 @@ class IslandWindow(Gtk.Window):
 
     def _sync_morph_targets(self, immediate: bool = False) -> None:
         preset, w_override = self._preset_for_state()
+        preset_changed = preset != self._last_preset
+        self._last_preset = preset
         self.morph.configure_for(
             preset,
             hovered=self.controller.hovered,
@@ -590,7 +606,11 @@ class IslandWindow(Gtk.Window):
         self._update_keyboard_and_focus_mode()
         self._ensure_tick_running()
         self._reschedule_deadline_timer()
+        # Full-canvas damage on any preset change (expand/collapse):
+        # partial damage left expanded pill unpainted under picom.
         self.area.queue_draw()
+        if preset_changed:
+            GLib.timeout_add(650, self._settle_redraw)
 
     def _on_controller_change(self) -> None:
         if self.server is not None:
@@ -627,19 +647,34 @@ class IslandWindow(Gtk.Window):
         want_wave = self._needs_waveform_animation()
         if want_wave:
             self._wave_phase += dt
-        # Redraw only the pill neighbourhood, not the whole 536x248 canvas:
-        # cheaper frames = smoother spring under software rendering.
-        px, py, pw, ph = self.renderer.pill_bounds
-        if pw > 0 and ph > 0:
-            self.area.queue_draw_area(max(0, px - 24), max(0, py - 16), pw + 96, ph + 48)
-        else:
+        # Morphing frames damage the full canvas (expanded area must
+        # repaint under picom use-damage); waveform-only frames keep
+        # the cheap pill neighbourhood.
+        region = redraw_region(still_morphing, self.renderer.pill_bounds)
+        if region is None:
             self.area.queue_draw()
+        else:
+            self.area.queue_draw_area(*region)
 
         if not still_morphing and not want_wave:
             self._update_input_region()
             self._tick_id = 0
             self._last_frame_us = 0
             return GLib.SOURCE_REMOVE
+        return GLib.SOURCE_CONTINUE
+
+    def _settle_redraw(self) -> bool:
+        # One full repaint after the spring settles, whatever damage
+        # tracking did during the morph.
+        self.area.queue_draw()
+        self._update_input_region()
+        return GLib.SOURCE_REMOVE
+
+    def _on_mpris_poll(self) -> bool:
+        try:
+            self.mpris.poll()
+        except Exception:
+            pass
         return GLib.SOURCE_CONTINUE
 
     def _on_draw(self, _area: Gtk.DrawingArea, ctx: cairo.Context, width: int, height: int) -> None:
@@ -784,6 +819,9 @@ class IslandWindow(Gtk.Window):
         if self._clock_timer_id:
             GLib.source_remove(self._clock_timer_id)
             self._clock_timer_id = 0
+        if self._mpris_timer_id:
+            GLib.source_remove(self._mpris_timer_id)
+            self._mpris_timer_id = 0
         if self._menu_popover is not None:
             self._menu_popover.unparent()
             self._menu_popover = None

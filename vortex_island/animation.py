@@ -179,6 +179,23 @@ GEOMETRY_PRESETS: Dict[str, Dict[str, float]] = {
 }
 
 
+def redraw_region(morphing, pill_bounds):
+    """Damage region for a frame: None = full canvas.
+
+    While the pill morphs (expand/collapse) the whole canvas must be
+    damaged. Damaging only the previous pill bounds + margin left the
+    expanded area unpainted under picom use-damage (guest proof 2 Jan:
+    state=expanded, pill stayed compact on screen). Waveform-only
+    frames keep the cheap neighbourhood region.
+    """
+    if morphing:
+        return None
+    px, py, pw, ph = pill_bounds
+    if pw > 0 and ph > 0:
+        return (max(0, px - 24), max(0, py - 16), pw + 96, ph + 48)
+    return None
+
+
 class SpringMorph:
     """Multi-channel spring rig morphing Vortex Island smoothly across states."""
 
