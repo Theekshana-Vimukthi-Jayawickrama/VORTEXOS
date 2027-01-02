@@ -594,3 +594,12 @@ Virtual machine with 3 cores and 2.5 GB, no graphics card. Each case once, on th
 - Effects needed a test switch, because Vortex does not use them without a graphics card.
 - Not tested: a real graphics card, laptop battery life, full processor speed (a virtual machine has no such control), a
   real training while switching.
+
+### Installed from the 0.11 ISO, and the fix in 0.11.1
+
+- The 0.11 ISO started with BIOS, UEFI and Secure Boot. Installed next to a Windows stand-in with Secure Boot: all
+  Windows files and its starter were identical afterwards. No service failed.
+- Found there: Win+M opened the Start menu instead of the Mode Switcher. Win alone opens the Start menu, and the slower of
+  the two windows won.
+- With the fix, in the same installation: Win+M, Win+A and Win opened the right window 8 out of 8 times, three of them with
+  empty caches. Then Gaming, AI training and General use by keyboard: every setting was right.

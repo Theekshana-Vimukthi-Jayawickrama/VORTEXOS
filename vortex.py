@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.11"
+VERSION = "0.11.1"
 APPS = {
     "Neverball": ["/usr/games/neverball"],
     "Neverputt": ["/usr/games/neverputt"],

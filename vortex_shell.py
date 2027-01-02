@@ -1548,6 +1548,24 @@ WINDOWS = {"start": StartMenu, "quick": Quick, "settings": Settings, "tasks": Ta
            "updates": Updates, "drivers": Drivers, "recovery": Recovery, "welcome": Welcome}
 
 
+def opened_since(own, proc="/proc"):
+    """True if another Vortex window was asked for after the program with this id started.
+
+    Win+M first opens the Start menu, because Win alone does that. Without this check the slower of the two
+    windows would win.
+    """
+    found = {}
+    for folder in Path(proc).glob("[0-9]*"):
+        try:
+            name, rest = (folder / "stat").read_text().split("(", 1)[1].rsplit(")", 1)
+            words = (folder / "cmdline").read_bytes().split(b"\0")
+        except (OSError, IndexError, ValueError):
+            continue
+        if name == "vortex-shell" and b"start" not in words or folder.name == str(own):
+            found[folder.name] = int(rest.split()[19])              # when it started
+    return any(when >= found[str(own)] for pid, when in found.items() if pid != str(own)) if str(own) in found else False
+
+
 def main(argv):
     name = argv[1] if len(argv) > 1 else "start"
     if name == "games":
@@ -1582,6 +1600,9 @@ def main(argv):
             return 0
         install_css()
         window = WINDOWS[name](app, *words)
+        if name == "start" and opened_since(os.getpid()):
+            window.destroy()
+            return 0
         window.show_all()
         window.present_with_time(Gdk.CURRENT_TIME)
         return 0

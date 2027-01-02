@@ -36,6 +36,27 @@ class Desktop(unittest.TestCase):
         for page in re.findall(r'\("(\w+)", "[^"]+", "[\w-]+"\)', shell[shell.index("PAGES = "):shell.index("def __init__(self, app, page=")]):
             self.assertIn(f"def page_{page}(", shell)
 
+    def test_start_menu_gives_way_to_a_shortcut(self):
+        """Win+M also presses Win. The function is run alone, because this PC may have no GTK."""
+        import tempfile
+        shell = (ROOT / "vortex_shell.py").read_text(encoding="utf-8")
+        code = shell[shell.index("def opened_since("):shell.index("def main(argv):")]
+        space = {"Path": Path}
+        exec(code, space)
+        with tempfile.TemporaryDirectory() as folder:
+            def program(pid, name, when, *words):
+                (Path(folder) / str(pid)).mkdir(exist_ok=True)
+                (Path(folder) / str(pid) / "stat").write_text(f"{pid} ({name}) S " + "0 " * 18 + f"{when} 0\n")
+                (Path(folder) / str(pid) / "cmdline").write_bytes(b"\0".join(w.encode() for w in ("python3", name, *words)))
+            program(50, "vortex-shell", 1000, "start")
+            program(40, "vortex-shell", 900, "settings")            # was open before
+            program(60, "firefox (x) y", 1100)
+            program(61, "vortex-shell", 1100, "start")              # Win pressed twice
+            self.assertFalse(space["opened_since"](50, folder))
+            program(51, "vortex-shell", 1000, "switch")
+            self.assertTrue(space["opened_since"](50, folder))
+            self.assertFalse(space["opened_since"](99, folder))
+
     def test_shell_actions_are_allowed_admin_actions(self):
         shell = (ROOT / "vortex_shell.py").read_text(encoding="utf-8")
         for name in re.findall(r'self\.admin\(\["([\w-]+)"', shell):

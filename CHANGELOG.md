@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1 (2 Jan 2027)
+
+- Fixed: Win+M and other shortcuts with the Windows key could open the Start menu instead, mostly the first time after a start.
+
 ## 0.11 (2 Jan 2027)
 
 - **Mode Switcher**: choose General use, Gaming, Gaming + Streaming or AI training yourself. Open it with Win+M, from the
