@@ -3,7 +3,7 @@
 A light gaming system for PCs, based on Debian 13. Try it from a USB stick,
 then install it next to Windows or on its own disk. No Linux commands needed.
 
-**Status: 0.10 test release.** Installing, dual boot, updates, restore points,
+**Status: 0.11 test release.** Installing, dual boot, updates, restore points,
 the desktop and Gaming Mode work in virtual machines (UEFI and BIOS). It has
 **not yet been tested on real graphics cards**, and no game FPS has been
 measured. Use a spare PC or a spare disk, and back up first.
@@ -19,6 +19,7 @@ measured. Use a spare PC or a spare disk, and back up first.
 | Games | One library for Steam, Epic, GOG, Lutris and your own Windows games: add a folder, a setup file or a program, and Games finds the DirectX version, the parts it needs and known anti-cheat. Runs with Proton or Wine. Four small games work offline. |
 | Web and media | Firefox is included; Google Chrome installs from Software and updates with everything else. Video, music, pictures (also WebP and HEIC), ZIP/7z/RAR, a download manager and a calculator. |
 | Any app | Software searches everything Debian offers, and Flathub if you want. Helpers that apps leave behind are stopped. [General use](docs/MODES.md#general-use) |
+| Mode Switcher | Win+M: choose General use, Gaming, Gaming + Streaming or AI training. Everything is put back when you return. [Modes](docs/MODES.md#mode-switcher) |
 | Gaming Mode | Turns on by itself with a game and undoes everything afterwards. [What it changes](docs/ARCHITECTURE.md#gaming-mode-for-every-game-05) |
 | Streaming | Record or stream with OBS, set up for your PC. [More](docs/MODES.md) |
 | AI | Train models with PyTorch; it pauses while you play. [More](docs/MODES.md#ai-training) |

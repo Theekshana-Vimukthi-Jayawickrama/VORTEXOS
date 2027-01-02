@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11 (2 Jan 2027)
+
+- **Mode Switcher**: choose General use, Gaming, Gaming + Streaming or AI training yourself. Open it with Win+M, from the
+  taskbar or the Start menu, then press a button or the keys 1 to 4. In a terminal: `vortex-mode`.
+- Gaming can now be kept on between games. It still turns on by itself with a game.
+- AI training turns desktop effects off, so that the graphics card is free for the training.
+- Going back to General use undoes everything, also after a crash. A choice ends when you log out.
+- A mode never closes an app. It asks before it pauses a training.
+- The window "Modes" is now "Tools and details" in the Mode Switcher.
+
 ## 0.10 (2 Jan 2027)
 
 **New: safer and for more people**

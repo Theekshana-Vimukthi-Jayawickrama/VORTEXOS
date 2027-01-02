@@ -1,7 +1,7 @@
 #!/usr/bin/python3
-"""The Modes window: General use, Gaming, Streaming and AI. Opened by "vortex-shell modes [ai]".
+"""The Modes window: what each mode does, and its tools. Opened by "vortex-shell modes".
 
-It only shows and starts things. Gaming Mode lives in vortex_boost.py,
+It only shows and starts things. Switching is in vortex_mode_ui.py, Gaming Mode lives in vortex_boost.py,
 Streaming Mode in vortex_stream.py and AI Mode in vortex_ai.py.
 """
 import subprocess
@@ -15,6 +15,7 @@ from gi.repository import GLib, Gtk, Pango  # noqa: E402
 
 import vortex_ai as ai  # noqa: E402
 import vortex_boost as boost  # noqa: E402
+import vortex_mode  # noqa: E402
 import vortex_shell as shell  # noqa: E402
 import vortex_stream as stream  # noqa: E402
 from vortex_shell import ask, box, button, in_background, label, message, scroller, set_text  # noqa: E402
@@ -30,7 +31,10 @@ class Modes(shell.Window):
         super().__init__(app, "Modes", 860, 640)
         self.busy_with, self.shown = None, None
         root = box(True, 14, margin=26)
-        root.add(label("Modes", "title"))
+        top = box(False, 10)
+        top.pack_start(label("Modes", "title"), True, True, 0)
+        top.add(button("Switch mode", lambda: shell.shell("switch")))
+        root.add(top)
         self.general = self.card(root, "General use", "", True)
         self.general[1].add(button("Find any app", lambda: shell.shell("software"), "suggested"))
         self.general[1].add(button("See what is running", lambda: shell.shell("tasks")))
@@ -124,11 +128,12 @@ class Modes(shell.Window):
                 return
             playing, ready, now, text, advice, build, gpu = result
             set_text(self.general[0], (
-                "Your apps stay open, but the game comes first until it ends." if playing else
+                "Your apps stay open, but games come first while Gaming Mode is on." if playing else
                 "On now. Use any app. After you close your last app, Vortex also stops the helpers it left behind."))
             set_text(self.gaming[0], (
+                "On until you switch to another mode." if vortex_mode.load()["mode"] in vortex_mode.KEEPS_GAMING else
                 "On now. It ends by itself with the game." if playing else
-                "Turns on by itself when a game starts, and off when it ends. Nothing to do here."))
+                "Turns on by itself when a game starts, and off when it ends. To keep it on, press Switch mode."))
             if self.busy_with:
                 return
             if now["active"]:

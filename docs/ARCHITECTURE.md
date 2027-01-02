@@ -405,3 +405,18 @@ Both modes only start other programs; no Vortex process stays behind.
   while a training runs.
 - PyTorch is not on the ISO. "Set up" installs it from pytorch.org into the user's own folder.
 - `vortex_boost.recording_env` turns MangoHud's recording on for one game when asked.
+
+## Mode Switcher (0.11)
+
+`vortex_mode.py` switches, `vortex_mode_ui.py` is the window. Nothing of them stays in memory.
+
+- **Gaming is kept on by GameMode itself.** `vortex-mode.service` runs `sleep infinity` and registers it with GameMode as if it
+  were a game. So the same code turns everything on and off as for a real game, both can overlap, and if the sleeping
+  program dies, GameMode notices within seconds and puts everything back.
+- **Desktop effects have one owner at a time.** Whoever stopped them owes them back: Gaming Mode in
+  `vortex-boost.json`, AI training in `vortex-mode.json`. A switch hands the debt over, so effects that were off
+  before stay off.
+- `vortex-tidy` ends GameMode when no app is open. It skips that while `vortex-mode.service` runs.
+- Both files are in `/run/user`, so a restart clears them. At login `vortex-session` also ends a mode left from a
+  session before.
+- The window asks for the state once when it opens. It does not poll.

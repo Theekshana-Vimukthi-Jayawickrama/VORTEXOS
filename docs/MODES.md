@@ -1,7 +1,27 @@
 # Modes
 
-Open **Modes** in the Start menu. There is nothing to switch: general use is always on, Gaming Mode comes and goes
-with a game, and streaming and AI training run only when you start them.
+You do not have to choose a mode: Gaming Mode comes and goes with a game, and streaming and AI training run when you start
+them. To choose one yourself, use the Mode Switcher.
+
+## Mode Switcher
+
+Press **Win+M**, the last button in the taskbar, or open **Mode Switcher** in the Start menu. Then click a mode or press 1 to 4.
+
+| Mode | What changes until you choose another one |
+|---|---|
+| 1 General use | Nothing special. Everything the other modes changed is put back |
+| 2 Gaming | [Gaming Mode](ARCHITECTURE.md#gaming-mode-for-every-game-05) stays on, also between games. Your games open |
+| 3 Gaming + Streaming | The same, and OBS opens. It does not start to stream or record by itself |
+| 4 AI training | Desktop effects stay off. The training tools open. Training keeps the PC awake |
+
+- No app is ever closed. Leaving Gaming + Streaming leaves OBS open.
+- Gaming pauses a running training, after asking. It continues when you leave the mode.
+- If a game still runs when you choose General use, Gaming Mode ends with that game.
+- While Gaming is kept on, notifications are quiet, the screen does not turn off by itself, and the PC uses more
+  power. It does not make a game faster than the automatic Gaming Mode does.
+- The choice ends when you log out or restart.
+- **Tools and details** opens the window with the tools for streaming, AI training and measuring a game.
+- Terminal: `vortex-mode`, `vortex-mode general`, `gaming`, `streaming` or `ai`. It changes the mode only and opens nothing.
 
 ## General use
 

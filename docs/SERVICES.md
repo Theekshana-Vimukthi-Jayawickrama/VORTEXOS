@@ -199,7 +199,7 @@ the live polkit rule. Turned back on: `fstrim.timer`, `dpkg-db-backup.timer`,
 | `60-flatpak`, `60-flatpak-system-only`, `flatpak-env.sh` | the two fixed Flatpak folders, without starting Flatpak at every login |
 | `vortex-training.slice` | AI Mode's programs; only gets processor time that nothing else wants, frozen while a game runs |
 | `vortex-tidy.service`, `vortex-tidy` | runs once, 15 seconds after an app, a game or a Vortex window closed; stops leftover helpers (portals, gvfs, dconf, sound, password window) if no other program is open |
-| `vortex-modes.desktop` | Start menu entry for Modes |
+| `vortex-modes.desktop` | Start menu entry for the Mode Switcher |
 
 The image build also removes one `xrdb` file that started the C compiler at each login.
 
@@ -216,3 +216,9 @@ Debian starts the accessibility bus for every window once `at-spi2-core` is
 installed. Vortex masks `at-spi-dbus-bus.service`, turns off
 `speech-dispatcher.socket` and removes `90qt-a11y`, so none of it runs until the
 screen reader is turned on. `cryptsetup` does nothing on an unencrypted disk.
+
+## 0.11 image files
+
+| File | Why |
+|---|---|
+| `vortex-mode.service` | keeps Gaming Mode on while Gaming is chosen in the Mode Switcher. Never starts by itself |

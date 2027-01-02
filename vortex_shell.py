@@ -3,7 +3,7 @@
 Software, Updates, Backup, Recovery and Welcome. Each window is started on demand
 and leaves nothing running when it closes.
 
-  vortex-shell games [game]|start|quick|settings [page]|tasks|software|updates|backup|recovery|welcome|modes
+  vortex-shell games [game]|start|quick|settings [page]|tasks|software|updates|backup|recovery|welcome|switch|modes
 """
 import json
 import os
@@ -69,6 +69,7 @@ button.suggested, button:checked { background: linear-gradient(to bottom, #E5203
 button.suggested:hover { background: linear-gradient(to bottom, #F03049, #D0142F); }
 button.suggested:focus, button:checked:focus { border-color: #FFFFFF; }
 button.suggested:disabled { background: rgba(255,64,85,.16); color: #9A7A80; border-color: transparent; }
+button.suggested .dim { color: #FFE1E4; }
 button.danger { color: #FFC46B; }
 button.danger:hover { background: #FFB347; color: #2A1200; }
 button.tile { background: transparent; border-color: transparent; border-radius: 16px; padding: 9px 5px; }
@@ -102,6 +103,7 @@ window, .panel, .dim, .hero .dim, .accent, .good, .warn { color: #FFFFFF; }
 button, .hero button, entry, combobox button, spinbutton, treeview.view, textview, textview text {
   background: #000000; color: #FFFFFF; }
 button.suggested { background: #FFFFFF; color: #000000; }
+button.suggested .dim { color: #000000; }
 button:checked, button.row:checked, button:hover, button.suggested:hover, .hero button:hover, button.danger:hover, button.tile:hover,
 button.row:hover, treeview.view:selected { background: #FFE600; color: #000000; }
 button:checked label, button:hover label { color: #000000; }
@@ -403,7 +405,7 @@ class StartMenu(Window):
                                    text="AI training is running", secondary_text=(
                                        f"{app_name(info)} needs the same graphics card, processor and memory. Both would be "
                                        "slow, and the training can fail when memory runs out.\n\nA paused training "
-                                       "continues when you press Continue in Modes. It keeps its memory."))
+                                       "continues when you press Continue in Mode Switcher > AI training. It keeps its memory."))
         dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Open anyway", Gtk.ResponseType.NO,
                            "Pause training and open", Gtk.ResponseType.YES)
         dialog.set_default_response(Gtk.ResponseType.YES)
@@ -414,7 +416,7 @@ class StartMenu(Window):
         if answer == Gtk.ResponseType.YES:
             import vortex_ai as ai
             if not ai.pause() and boost.training():
-                message(self, "The training could not be paused", "Pause it in Modes, then try again.")
+                message(self, "The training could not be paused", "Pause it in Mode Switcher > AI training, then try again.")
                 return False
         return answer in (Gtk.ResponseType.YES, Gtk.ResponseType.NO)
 
@@ -850,7 +852,7 @@ class Settings(Window):
     def page_gaming(self, page):
         self.card(page, "Gaming Mode", "Turns on by itself when a game starts and off when it ends: full processor "
                   "speed, less work for background apps, no desktop effects, quiet notifications and no Wi-Fi "
-                  "power saving. Nothing you have open is closed.")
+                  "power saving. Nothing you have open is closed.", button("Switch mode", lambda: shell("switch")))
         self.card(page, "Show FPS and temperatures", "Adds an overlay to games started from Vortex.",
                   self.toggle(self.settings["overlay"], lambda on: self.store(overlay=on)))
         self.card(page, "Steam games", "Use Gaming Mode for every installed Steam game. Close Steam first. Launch "
@@ -1551,6 +1553,9 @@ def main(argv):
     if name == "games":
         import vortex_library_ui      # only this window needs it
         WINDOWS[name] = vortex_library_ui.Games
+    elif name == "switch":
+        import vortex_mode_ui
+        WINDOWS[name] = vortex_mode_ui.Switcher
     elif name == "modes":
         import vortex_modes_ui
         WINDOWS[name] = vortex_modes_ui.Modes
@@ -1571,7 +1576,7 @@ def main(argv):
         words = line.get_arguments()[1:]
         existing = app.window
         if existing:                  # second click: popups close, windows come forward
-            existing.close() if name in ("start", "quick") else existing.present_with_time(Gdk.CURRENT_TIME)
+            existing.close() if name in ("start", "quick", "switch") else existing.present_with_time(Gdk.CURRENT_TIME)
             if words and hasattr(existing, "go"):
                 existing.go(*words)
             return 0

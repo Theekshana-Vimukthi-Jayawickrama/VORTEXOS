@@ -23,7 +23,7 @@ Use [PresentMon](https://github.com/GameTechDev/PresentMon) or CapFrameX and sav
 
 ## Record on Vortex
 
-1. Open **Modes** in the Start menu and press **Measure a game's speed**.
+1. Open **Mode Switcher > Tools and details** and press **Measure a game's speed**.
 2. Start the game from Games or Steam (with Settings → Gaming → **Steam games: Turn
    on**) and go to the scene.
 3. Tap **Left Shift + F2**; do not hold it, or the recording ends at once. Recording stops after 60 seconds. Do it three times.

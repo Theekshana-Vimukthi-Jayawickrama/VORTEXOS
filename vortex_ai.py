@@ -156,7 +156,7 @@ def train(script=SAMPLE, args=(), home=None, run=boost._run):
     if state(run)["active"]:
         raise ValueError("A training is already running.")
     if boost.state_file().exists():
-        raise ValueError("A game is running. Start the training after it.")
+        raise ValueError("A game is running or Gaming Mode is kept on. Start the training after it.")
     argv = train_command(script, args, home)
     resume(run)                                # nothing can start in a paused group
     log_file(home).write_text(f"{Path(script).name} started {time.strftime('%d %b %Y %H:%M')}\n")

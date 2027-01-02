@@ -578,3 +578,19 @@ Virtual machine with 3 cores and 3 GB, no graphics card. One run each unless sta
 - Encrypted installation on a BIOS machine with an empty disk (7 min 15 s on a busy PC): the passphrase is asked once, the
   desktop appears, no service failed, and nothing had to be corrected by hand.
 - The live system also starts to its desktop in VirtualBox 7.2 on Windows (UEFI, 2 cores, 3 GB).
+
+## 0.11 Mode Switcher (2 Jan 2027)
+
+Virtual machine with 3 cores and 2.5 GB, no graphics card. Each case once, on the installed system with the new files.
+
+- Checked after every switch: effects, notifications, screen blanking, priority of background apps, and GameMode. General,
+  Gaming and AI training in changing order: each time everything was as it should be, and back to normal at the end.
+- A game still running when General use is chosen: Gaming Mode stayed on and ended with the game.
+- The sleeping program killed: Gaming Mode had ended by itself when checked 7 seconds later, and the effects were back.
+- A stand-in for a training: paused in Gaming, running again after it. The window asks first.
+- Gaming + Streaming opened OBS with the Vortex scene. Nothing was streamed or recorded.
+- New login while a mode was chosen: General use. Text at 200% with high contrast fits on 1280×800.
+- Keeping Gaming on costs about 6 MB (GameMode 4, sleeping program 2).
+- Effects needed a test switch, because Vortex does not use them without a graphics card.
+- Not tested: a real graphics card, laptop battery life, full processor speed (a virtual machine has no such control), a
+  real training while switching.

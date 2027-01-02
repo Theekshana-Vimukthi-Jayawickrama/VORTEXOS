@@ -98,6 +98,9 @@ def apply_display(settings):
 
 def login():
     settings = system.load_settings()
+    if (Path(os.environ.get("XDG_RUNTIME_DIR", "/nowhere")) / "vortex-mode.json").exists():
+        import vortex_mode
+        vortex_mode.forget()
     apply_display(settings)
     picture = settings["wallpaper"] if Path(settings["wallpaper"] or "/x").is_file() else system.WALLPAPER
     system.run(["/usr/bin/feh", "--no-fehbg", "--bg-fill", picture])

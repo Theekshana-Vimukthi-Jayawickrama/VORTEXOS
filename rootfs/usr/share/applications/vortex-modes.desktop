@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Modes
-Comment=General use, gaming, streaming and AI training
-Exec=/usr/local/bin/vortex-shell modes
-Icon=applications-multimedia
-Categories=AudioVideo;Science;
-Keywords=general;everyday;streaming;AI;OBS;record;Twitch;YouTube;PyTorch;training;
+Name=Mode Switcher
+Comment=General use, gaming, streaming or AI training
+Exec=/usr/local/bin/vortex-shell switch
+Icon=vortex-modes
+Categories=Settings;
+Keywords=mode;modes;switch;general;everyday;gaming;streaming;AI;OBS;record;Twitch;YouTube;PyTorch;training;
 Terminal=false

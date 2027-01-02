@@ -80,6 +80,7 @@ GLYPHS = {
     "bell-off": p("M32 12a12 12 0 0 1 12 12c0 9 1.500 12 5 16H15c3.500-4 5-7 5-16a12 12 0 0 1 12-12zM26.500 45h11a5.500 5.500 0 0 1-11 0z", F)
                 + p("M13 13l38 38", S.replace("{ink}", "{cut}").replace("{w}", "10")) + p("M14 14l36 36"),
     "sun": dot(32, 32, 9) + p("M32 12v4M32 48v4M12 32h4M48 32h4M18 18l2.800 2.800M43.200 43.200L46 46M46 18l-2.800 2.800M20.800 43.200L18 46"),
+    "modes": rect(14, 14, 16, 16, 5) + "".join(rect(x, y, 13, 13, 4, S) for x, y in ((35.5, 15.5), (15.5, 35.5), (35.5, 35.5))),
     "gauge": p("M14 43a20 20 0 1 1 36 0") + p("M32 37l8-11") + dot(32, 38, 4),
 }
 
@@ -111,6 +112,7 @@ APPS = {   # symbol, finish, icon names
     "preferences-system-time": ("clock", "white", ""),
     "battery": ("battery", "dark", ""),
     "preferences-desktop-accessibility": ("access", "red", ""),
+    "vortex-modes": ("modes", "dark", ""),
     "vortex-backup": ("drive", "white", ""),
     "vortex-recovery": ("undo", "red", ""),
     "preferences-desktop-theme": ("palette", "red", "preferences-color"),

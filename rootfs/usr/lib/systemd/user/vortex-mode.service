@@ -1,0 +1,11 @@
+# Keeps Gaming Mode on while "Gaming" is chosen in the Mode Switcher (vortex_mode.py).
+# GameMode looks after this sleeping program as if it were a game.
+[Unit]
+Description=Vortex Gaming Mode, kept on by the Mode Switcher
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/sleep infinity
+ExecStartPost=/usr/bin/busctl --user --quiet --timeout=25 call com.feralinteractive.GameMode /com/feralinteractive/GameMode com.feralinteractive.GameMode RegisterGame i $MAINPID
+ExecStop=-/usr/bin/busctl --user --quiet --timeout=25 call com.feralinteractive.GameMode /com/feralinteractive/GameMode com.feralinteractive.GameMode UnregisterGame i $MAINPID
+TimeoutStopSec=30
