@@ -603,3 +603,5 @@ Virtual machine with 3 cores and 2.5 GB, no graphics card. Each case once, on th
   the two windows won.
 - With the fix, in the same installation: Win+M, Win+A and Win opened the right window 8 out of 8 times, three of them with
   empty caches. Then Gaming, AI training and General use by keyboard: every setting was right.
+- The finished 0.11.1 ISO: 292 checksums right, and it reached the desktop with BIOS, Secure Boot and UEFI. It was not
+  installed again; it differs from 0.11 only in this fix and the version number.
